@@ -44,7 +44,7 @@ jobs:
       # -----------------------------
       - name: Download SonarCloud Build Wrapper
         run: |
-          curl -sSLo build-wrapper.zip "https://sonarcloud.io/static/cpp/build-wrapper-linux-x86.zip"
+          curl --proto '=https' -sSLo build-wrapper.zip "https://sonarcloud.io/static/cpp/build-wrapper-linux-x86.zip"
           unzip build-wrapper.zip -d bw
           ls -R bw
 
@@ -72,7 +72,7 @@ jobs:
       # -----------------------------
       - name: Install SonarScanner
         run: |
-          curl -fSL -o scanner.zip \
+          curl --proto '=https' -fSL -o scanner.zip \
             "https://binaries.sonarsource.com/Distribution/sonar-scanner-cli/sonar-scanner-cli-${SONAR_SCANNER_VERSION}-linux-x64.zip"
 
           unzip scanner.zip -d scanner
