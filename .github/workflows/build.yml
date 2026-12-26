@@ -24,6 +24,15 @@ jobs:
         uses: actions/checkout@v4
 
       # -----------------------------
+      # SETUP JAVA 21
+      # -----------------------------
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          
+      # -----------------------------
       # INSTALL GCOVR (for calling gcov)
       # -----------------------------
       - name: Install dependencies
