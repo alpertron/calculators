@@ -24,7 +24,7 @@
 #include "showtime.h"
 #include "copyStr.h"
 #include "commonstruc.h"
-
+#include "linkedbignbr.h"
 #ifndef __ANDROID__
 union uCommon common;
 #endif
@@ -362,6 +362,7 @@ static void getNumber(BigInteger *pNumber, const char *title, char** pptrInput)
 // input contains three expressions separated by 00h (null character).
 void contfracText(char *input, int GroupLen, bool hex, bool converg)
 {
+  initLinkedBigInt();
   if (input == NULL)
   {
     showFormula();

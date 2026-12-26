@@ -78,7 +78,6 @@ static limb MontgomeryMultNOther[MAX_LEN];
 static int NumberLengthOther;
 static char textExp[1000];
 struct sFactors astFactorsGO[1000];
-int factorsGO[10000];
 static void AdjustExponent(limb *nbr, limb mult, limb add, const BigInteger *subGroupOrder);
 static void ExchangeMods(void);
 
@@ -146,7 +145,7 @@ static void indicateCannotComputeLog(int indexBase, int indexExp)
 {
   char *ptrText = textExp;
   const struct sFactors *pstFactors = &astFactorsGO[indexBase + 1];
-  IntArray2BigInteger(pstFactors->ptrFactor, &tmpBase);
+  getBigIntegerFromLinked(pstFactors->ptrFactor, &tmpBase);
   // Cannot compute discrete logarithm: subgroup=$1b, exponent=$2d.
   formatString(&ptrText, LITERAL_CANNOT_COMPUTE_LOG, &tmpBase, indexExp);
   DiscreteLogPeriod.sign = SIGN_NEGATIVE;   // Indicate no solutions.
@@ -313,8 +312,7 @@ static bool ComputeDiscrLogInPrimeSubgroup(int indexBase,
   int maxSGExp;
   int subGroupMultiplicity = astFactorsGO[indexBase + 1].multiplicity;
 
-  NumberLength = *astFactorsGO[indexBase + 1].ptrFactor;
-  IntArray2BigInteger(astFactorsGO[indexBase + 1].ptrFactor, &subGroupOrder);
+  getBigIntegerFromLinked(astFactorsGO[indexBase + 1].ptrFactor, &subGroupOrder);
   subGroupOrder.limbs[subGroupOrder.nbrLimbs].x = 0;
   subGroupOrder.sign = SIGN_POSITIVE;
   ptr = textExp;
@@ -436,7 +434,7 @@ static bool ComputeDiscrLogInPrimeSubgroup(int indexBase,
     }
     setLinkedBigInteger(&linkedNbrV[indexBase], &tmp2);
     pstFactors = &astFactorsGO[indexExp + 1];
-    IntArray2BigInteger(pstFactors->ptrFactor, &tmpBase);
+    getBigIntegerFromLinked(pstFactors->ptrFactor, &tmpBase);
     (void)BigIntPowerIntExp(&tmpBase, ExponentsGOComputed[indexExp], &tmpBase);
     (void)BigIntRemainder(&tmpBase, &powSubGroupOrder, &tmpBase);
     NumberLength = powSubGroupOrder.nbrLimbs;
@@ -463,10 +461,10 @@ static bool ComputeDiscrLogInPrimeSubgroup(int indexBase,
   return true;
 }
 
-static bool DiscrLogPowerPrimeSubgroup(int multiplicity, const int *ptrPrime)
+static bool DiscrLogPowerPrimeSubgroup(int multiplicity, const struct linkedBigInt *ptrPrime)
 {
   int expon = 1;
-  IntArray2BigInteger(ptrPrime, &bigNbrB);
+  getBigIntegerFromLinked(ptrPrime, &bigNbrB);
   if ((bigNbrB.nbrLimbs == 1) && (bigNbrB.limbs[0].x == 2))
   {            // Prime factor is 2. Base and power are odd at this moment.
     int lsbBase = base.limbs[0].x;
@@ -564,7 +562,7 @@ void DiscreteLogarithm(void)
     BigInteger2IntArray(nbrToFactor, &modulus);
     ptrToFactorDec = tofactorDec;
     Bin2Out(&ptrToFactorDec, modulus.limbs, modulus.nbrLimbs, groupLen);
-    factor(&modulus, nbrToFactor, factorsMod, astFactorsMod);
+    factor(&modulus, nbrToFactor, astFactorsMod);
     NbrFactorsMod = astFactorsMod[0].multiplicity;
   }
   intToBigInteger(&DiscreteLog, 0);       // DiscreteLog <- 0
@@ -574,14 +572,13 @@ void DiscreteLogarithm(void)
     int mostSignificantLimb;
     int leastSignificantLimb;
     int NbrFactors;
-    const int *ptrPrime;
+    const struct linkedBigInt *ptrPrime;
     int multiplicity;
     int lenBytes;
     bool rc;
 
     ptrPrime = astFactorsMod[index].ptrFactor;
-    NumberLength = *ptrPrime;
-    IntArray2BigInteger(ptrPrime, &groupOrder);
+    getBigIntegerFromLinked(ptrPrime, &groupOrder);
     (void)BigIntRemainder(&base, &groupOrder, &tmpBase);
     if (BigIntIsZero(&tmpBase))
     {     // modulus and base are not relatively prime.
@@ -633,6 +630,7 @@ void DiscreteLogarithm(void)
         return;
       }
     }
+    NumberLength = groupOrder.nbrLimbs;
     CompressLimbsBigInteger(baseMontg, &tmpBase);
     (void)BigIntRemainder(&power, &groupOrder, &tmpBase);
     CompressLimbsBigInteger(powerMontg, &tmpBase);
@@ -640,10 +638,9 @@ void DiscreteLogarithm(void)
     groupOrder.limbs[0].x--;
     showText(LITERAL_DISCR_LOG1);
     BigInteger2IntArray(nbrToFactor, &groupOrder);
-    factor(&groupOrder, nbrToFactor, factorsGO, astFactorsGO);  // factor groupOrder.
+    factor(&groupOrder, nbrToFactor, astFactorsGO);  // factor groupOrder.
     NbrFactors = astFactorsGO[0].multiplicity;
-    NumberLength = *ptrPrime;
-    IntArray2BigInteger(ptrPrime, &mod);
+    getBigIntegerFromLinked(ptrPrime, &mod);
     intToBigInteger(&logar, 0);     // logar <- 0
     intToBigInteger(&logarMult, 1); // logarMult <- 1
     NumberLength = mod.nbrLimbs;
@@ -857,7 +854,11 @@ static void generateOutput(enum eExprErr rc, int groupLength)
 void dilogText(const char* baseText, const char* powerText, const char* modText, int groupLength)
 {
   enum eExprErr rc;
-  initLinkedBigInt();
+  if (initLinkedBigInt())
+  {
+    initFactorsMod();
+  }
+  memset(astFactorsGO, 0, sizeof(astFactorsGO));
   rc = ComputeExpression(baseText, &base);
   if ((rc == EXPR_OK) &&
     ((base.sign == SIGN_NEGATIVE) || BigIntIsZero(&base)))

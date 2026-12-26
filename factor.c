@@ -19,6 +19,7 @@
 #include <string.h>
 #include <stdint.h>
 #include <math.h>
+#include <assert.h>
 #include "string/strings.h"
 #include "bignbr.h"
 #include "expression.h"
@@ -26,13 +27,18 @@
 #include "commonstruc.h"
 #include "skiptest.h"
 #include "copyStr.h"
+#include "linkedbignbr.h"
 
 #define MAX_ALGEBRAIC_EXPON 18
+#define TRFC_BPSW_REQUIRED  0
+#define TRFC_COMPOSITE      1
 int yieldFreq;
 int maxIndexM;
 int indexM;
 #ifdef FACTORIZATION_APP
 static int oldNbrFactors;
+static limb* ptrFermatResidues;
+static limb fermatResidues[2 * MAX_LEN];
 #endif
 limb factorFound[MAX_LEN];
 static char* text;
@@ -50,7 +56,7 @@ int64_t longStep2Bound;
 
 union uCommon common;
 int64_t primeModMult;
-int StepECM;
+enum eProgressStep progressStep;
 bool skipPrimality;
 int nbrECM;
 int nbrPrimalityTests;
@@ -80,7 +86,6 @@ char tofactorDecNoSpaces[MAX_LEN * 12];
 extern int valueQ[MAX_LEN];
 int nbrToFactor[MAX_LEN];
 struct sFactors astFactorsMod[5000];
-int factorsMod[20000];
 static void insertBigFactor(struct sFactors *pstFactors, const BigInteger *divisor,
   int type);
 static char *findChar(char *str, char c);
@@ -461,13 +466,13 @@ static void Cunningham(struct sFactors *pstFactors, const BigInteger *BigBase, i
     {
       if ((k % 2) != 0)
       { /* Only for odd exponent */
-        (void)BigIntPowerIntExp(BigBase, Expon / k, &Nbr1);
-        addbigint(&Nbr1, increment);
-        BigIntGcd(&Nbr1, BigOriginal, &Nbr2);   // Nbr2 <- gcd(Base^(Expon/k)+incre, original)
-        insertBigFactor(pstFactors, &Nbr2, TYP_TABLE);
-        CopyBigInt(&Temp1, BigOriginal);
-        (void)BigIntDivide(&Temp1, &Nbr2, &Nbr1);
-        insertBigFactor(pstFactors, &Nbr1, TYP_TABLE);
+        if (k != 1)
+        {
+          (void)BigIntPowerIntExp(BigBase, Expon / k, &Nbr1);
+          addbigint(&Nbr1, increment);
+          BigIntGcd(&Nbr1, BigOriginal, &Nbr2);   // Nbr2 <- gcd(Base^(Expon/k)+incre, original)
+          insertBigFactor(pstFactors, &Nbr2, TYP_TABLE);
+        }
         InsertAurifFactors(pstFactors, BigBase, Expon / k, increment);
       }
       if (((Expon / k) % 2) != 0)
@@ -476,9 +481,6 @@ static void Cunningham(struct sFactors *pstFactors, const BigInteger *BigBase, i
         addbigint(&Nbr1, increment); 
         BigIntGcd(&Nbr1, BigOriginal, &Nbr2);   // Nbr2 <- gcd(Base^k+incre, original)
         insertBigFactor(pstFactors, &Nbr2, TYP_TABLE);
-        CopyBigInt(&Temp1, BigOriginal);
-        (void)BigIntDivide(&Temp1, &Nbr2, &Nbr1);
-        insertBigFactor(pstFactors, &Nbr1, TYP_TABLE);
         InsertAurifFactors(pstFactors, BigBase, k, increment);
       }
     }
@@ -1076,7 +1078,7 @@ char *ShowFactoredPart(const BigInteger *pNbr, const struct sFactors* pstFactors
     NumberLength = NumberLengthBak;
   }
   copyStr(&ptrLowerText, "<p>");
-  if (StepECM == 3)
+  if (progressStep == SHOW_PROGRESS)
   {    // Testing primality of 
     formatString(&ptrLowerText, LITERAL_SHOW_FACTORED_PART1, pNbr);
   }
@@ -1186,7 +1188,7 @@ static void performFactorization(const BigInteger *numToFactor, const struct sFa
     }
   } while ((memcmp(factorFound, TestNbr, NumberLengthBytes) == 0) ||
            isOne(factorFound, NumberLength));
-  StepECM = 0; /* do not show pass number on screen */
+  progressStep = NO_PROGRESS; /* do not show pass number on screen */
 }
 
 void SendFactorizationToOutput(const struct sFactors *pstFactors, char **pptrOutput,
@@ -1201,8 +1203,8 @@ void SendFactorizationToOutput(const struct sFactors *pstFactors, char **pptrOut
   const struct sFactors *pstFactor;
   pstFactor = pstFactors+1;
   if (!onlyFactor && (tofactor.sign == SIGN_POSITIVE) && (pstFactors->multiplicity == 1) &&
-    (pstFactor->multiplicity == 1) &&
-    ((*pstFactor->ptrFactor > 1) || (*(pstFactor->ptrFactor + 1) > 1)))
+    (pstFactor->multiplicity == 1) && !linkedBigIntIsZero(pstFactor->ptrFactor) &&
+    !linkedBigIntIsOne(pstFactor->ptrFactor))
   {    // Do not show zero or one as prime.
     copyStr(&ptrOutput, LITERAL_OUTPUT_FACTORIZATION1);
     *pptrOutput = ptrOutput;
@@ -1231,8 +1233,8 @@ void SendFactorizationToOutput(const struct sFactors *pstFactors, char **pptrOut
   }
   for (;;)
   {
-    NumberLength = *pstFactor->ptrFactor;
-    formatString(&ptrOutput, "$1a", pstFactor->ptrFactor + 1);
+    getBigIntegerFromLinked(pstFactor->ptrFactor, &Temp4);
+    formatString(&ptrOutput, "$1b", &Temp4);
     if (pstFactor->multiplicity > 1)
     {
       if (prettyprint)
@@ -1366,75 +1368,44 @@ void SendFactorizationToOutput(const struct sFactors *pstFactors, char **pptrOut
 
 static void SortFactors(struct sFactors *pstFactors)
 {
-  int factorNumber;
   int ctr;
   int nbrFactors = pstFactors->multiplicity;
   struct sFactors *pstCurFactor = pstFactors + 1;
   struct sFactors stTempFactor;
-  int *ptrNewFactor;
   struct sFactors *pstNewFactor;
-  for (factorNumber = 1; factorNumber < nbrFactors; factorNumber++)
+  for (int factorNumber = 1; factorNumber < nbrFactors; factorNumber++)
   {
     pstNewFactor = pstCurFactor + 1;
     for (int factorNumber2 = factorNumber + 1; factorNumber2 <= nbrFactors; factorNumber2++)
     {
-      const int *ptrFactor = pstCurFactor->ptrFactor;
-      const int *ptrFactor2 = pstNewFactor->ptrFactor;
-      if (*ptrFactor < *ptrFactor2)
-      {     // Factors already in correct order.
-        pstNewFactor++;
-        continue;
-      }
-      if (*ptrFactor == *ptrFactor2)
-      {
-        for (ctr = *ptrFactor; ctr > 1; ctr--)
+      int compareResult = compareLinkedBigInts(pstCurFactor->ptrFactor, pstNewFactor->ptrFactor);
+      if (compareResult == 0)
+      {     // Factors are the same.
+        pstCurFactor->multiplicity += pstNewFactor->multiplicity;
+        // Delete repeated factor.
+        deleteLinkedBigInteger(pstNewFactor->ptrFactor);
+        ctr = pstFactors->multiplicity - factorNumber2;
+        if (ctr > 0)
         {
-          if (*(ptrFactor + ctr) != *(ptrFactor2 + ctr))
-          {
-            break;
-          }
+          int lenBytes = ctr * (int)sizeof(struct sFactors);
+          (void)memmove(pstNewFactor, pstNewFactor + 1, lenBytes);
         }
-        if (*(ptrFactor + ctr) < *(ptrFactor2 + ctr))
-        {     // Factors already in correct order.
-          pstNewFactor++;
-          continue;
-        }
-        if (*(ptrFactor + ctr) == *(ptrFactor2 + ctr))
-        {     // Factors are the same.
-          pstCurFactor->multiplicity += pstNewFactor->multiplicity;
-          ctr = pstFactors->multiplicity - factorNumber2;
-          if (ctr > 0)
-          {
-            int lenBytes = ctr * (int)sizeof(struct sFactors);
-            (void)memmove(pstNewFactor, pstNewFactor + 1, lenBytes);
-          }
-          pstFactors->multiplicity--;   // Indicate one less known factor.
-          nbrFactors--;
-          pstNewFactor++;
-          continue;
-        }
+        // Last element is not pointing to a linked big number now, so point to NULL.
+        (pstFactors + pstFactors->multiplicity)->ptrFactor = NULL;
+        pstFactors->multiplicity--;   // Indicate one less known factor.
+        nbrFactors--;
       }
-      // Exchange both factors.
-      (void)memcpy(&stTempFactor, pstCurFactor, sizeof(struct sFactors));
-      (void)memcpy(pstCurFactor, pstNewFactor, sizeof(struct sFactors));
-      (void)memcpy(pstNewFactor, &stTempFactor, sizeof(struct sFactors));
+      else if (compareResult > 0)
+      {
+        // Exchange both factors.
+        (void)memcpy(&stTempFactor, pstCurFactor, sizeof(struct sFactors));
+        (void)memcpy(pstCurFactor, pstNewFactor, sizeof(struct sFactors));
+        (void)memcpy(pstNewFactor, &stTempFactor, sizeof(struct sFactors));
+      }
       pstNewFactor++;
     }
     pstCurFactor++;
   }
-  // Find location for new factors.
-  ptrNewFactor = NULL;
-  pstCurFactor = pstFactors + 1;
-  for (factorNumber = 1; factorNumber <= pstFactors->multiplicity; factorNumber++)
-  {
-    int *ptrPotentialNewFactor = pstCurFactor->ptrFactor + *(pstCurFactor->ptrFactor) + 1;
-    if (ptrPotentialNewFactor > ptrNewFactor)
-    {
-      ptrNewFactor = ptrPotentialNewFactor;
-    }
-    pstCurFactor++;
-  }
-  pstFactors->ptrFactor = ptrNewFactor;
 }
 
 // Insert new factor found into factor array. This factor array must be sorted.
@@ -1444,52 +1415,42 @@ static void insertIntFactor(struct sFactors *pstFactors, struct sFactors *pstFac
   struct sFactors *pstCurFactor;
   int multiplicity;
   int factorNumber;
-  limb *ptrFactor = (limb *)pstFactorDividend->ptrFactor;
-  int nbrLimbs = ptrFactor->x;
-  int *ptrValue;
   pstFactorDividend->upperBound = divisor;
   // Divide number by factor just found.
   if (cofactor == NULL)
   {        // Find cofactor.
-    DivBigNbrByInt(ptrFactor + 1, divisor, ptrFactor + 1, nbrLimbs);
-    if ((ptrFactor + nbrLimbs)->x == 0)
-    {
-      ptrFactor->x--;
-    }
+    getBigIntegerFromLinked(pstFactorDividend->ptrFactor, &Temp2);
+    subtractdivide(&Temp2, 0, divisor);
   }
   else
   {        // Cofactor given as a parameter.
-    NumberLength = cofactor->nbrLimbs;
-    BigInteger2IntArray((int *)ptrFactor, cofactor);
+    CopyBigInt(&Temp2, cofactor);
   }
+  setLinkedBigInteger(&pstFactorDividend->ptrFactor, &Temp2);
   // Check whether prime is already in factor list.
   pstCurFactor = pstFactors+1;
   for (factorNumber = 1; factorNumber <= pstFactors->multiplicity; factorNumber++)
   {
-    ptrValue = pstCurFactor->ptrFactor;  // Point to factor in factor array.
-    if (*ptrValue == 1)
-    {
-      if (*(ptrValue + 1) == 1)
-      {  // Factor in list is one. Replace it by the factor just found.
-        pstCurFactor->multiplicity = expon;
-        *(ptrValue + 1) = divisor;
-        SortFactors(pstFactors);
-        return;
-      }
-      if (*(ptrValue + 1) == divisor)
-      {  // Prime already found: increment multiplicity and go out.
-        pstCurFactor->multiplicity += pstFactorDividend->multiplicity * expon;
-        ptrValue = pstFactorDividend->ptrFactor;
-        if ((*ptrValue == 1) && (*(ptrValue + 1) == 1))
-        {    // Dividend is 1 now, so discard it.
-          *pstFactorDividend = *(pstFactors + pstFactors->multiplicity);
-          pstFactors->multiplicity--;
-        }
-        SortFactors(pstFactors);
-        return;
-      }
+    if (linkedBigIntIsOne(pstCurFactor->ptrFactor))
+    {      // Factor in list is one. Replace it by the factor just found.
+      pstCurFactor->multiplicity = expon;
+      intToLinkedBigInt(&pstCurFactor->ptrFactor, divisor);
+      SortFactors(pstFactors);
+      return;
     }
-    if ((*ptrValue > 1) || (*(ptrValue + 1) > divisor))
+    if (linkedBigIntIsIntValue(pstCurFactor->ptrFactor, divisor))
+    {
+      // Factor in list is the same as the one just found.
+      pstCurFactor->multiplicity += pstFactorDividend->multiplicity * expon;
+      if (linkedBigIntIsOne(pstFactorDividend->ptrFactor))
+      {    // Dividend is 1 now, so discard it.
+        *pstFactorDividend = *(pstFactors + pstFactors->multiplicity);
+        pstFactors->multiplicity--;
+      }
+      SortFactors(pstFactors);
+      return;
+    }
+    if (compareLinkedBigToIntValue(pstCurFactor->ptrFactor, divisor) > 0)
     {   // Factor in factor list is greater than factor to insert. Exit loop.
       break;
     }
@@ -1498,13 +1459,19 @@ static void insertIntFactor(struct sFactors *pstFactors, struct sFactors *pstFac
   pstFactors->multiplicity++; // Indicate new known factor.
   multiplicity = pstFactorDividend->multiplicity;
   // Move all elements.
-  ptrValue = pstFactorDividend->ptrFactor;
+  struct linkedBigInt* ptrValue = pstFactorDividend->ptrFactor;
   if (pstFactors->multiplicity > factorNumber)
   {
     int lenBytes = (pstFactors->multiplicity - factorNumber) * (int)sizeof(struct sFactors);
     (void)memmove(pstCurFactor + 1, pstCurFactor, lenBytes);
+    // Do not erase linked factor when writing to this location.
+    pstCurFactor->ptrFactor = NULL;
+    if (pstFactorDividend >= pstCurFactor)
+    {
+      pstFactorDividend++;
+    }
   }
-  if ((*ptrValue == 1) && (*(ptrValue + 1) == 1))
+  if (linkedBigIntIsOne(ptrValue))
   {
     pstCurFactor = pstFactorDividend;
   }
@@ -1514,11 +1481,9 @@ static void insertIntFactor(struct sFactors *pstFactors, struct sFactors *pstFac
     pstCurFactor->ptrFactor = ptrValue;
     pstCurFactor->multiplicity = multiplicity * expon;
     pstCurFactor->type = 0;
-    pstFactors->ptrFactor += 2;  // Next free memory.
   }
   pstCurFactor->upperBound = 0;
-  *ptrValue = 1;  // Number of limbs.
-  *(ptrValue + 1) = divisor;
+  intToLinkedBigInt(&pstCurFactor->ptrFactor, divisor);
   SortFactors(pstFactors);
 }
 
@@ -1530,13 +1495,10 @@ static void insertBigFactor(struct sFactors *pstFactors, const BigInteger *divis
   struct sFactors *pstCurFactor;
   int lastFactorNumber = pstFactors->multiplicity;
   struct sFactors *pstNewFactor = pstFactors + lastFactorNumber + 1;
-  int *ptrNewFactorLimbs = pstFactors->ptrFactor;
   pstCurFactor = pstFactors + 1;
   for (int factorNumber = 1; factorNumber <= lastFactorNumber; factorNumber++)
   {     // For each known factor...
-    int *ptrFactor = pstCurFactor->ptrFactor;
-    NumberLength = *ptrFactor;
-    IntArray2BigInteger(ptrFactor, &Temp2);     // Convert known factor to Big Integer.
+    getBigIntegerFromLinked(pstCurFactor->ptrFactor, &Temp2); // Convert known factor to Big Integer.
     BigIntGcd(divisor, &Temp2, &Temp3);         // Temp3 is the GCD between known factor and divisor.
     if ((Temp3.nbrLimbs == 1) && (Temp3.limbs[0].x < 2))
     {                                           // divisor is not a new factor (GCD = 0 or 1).
@@ -1552,22 +1514,20 @@ static void insertBigFactor(struct sFactors *pstFactors, const BigInteger *divis
     // Replace the known factor by the GCD and generate a new known factor entry 
     // where old known factor / GCD is stored.
     pstNewFactor->multiplicity = pstCurFactor->multiplicity;
+    pstNewFactor->ptrFermatResidue = pstCurFactor->ptrFermatResidue;
     int expon = PowerCheck(&Temp3, &Temp4);
     if (expon > 1)
     {
       pstCurFactor->multiplicity *= expon;
     }
-    NumberLength = Temp4.nbrLimbs;
-    BigInteger2IntArray(ptrFactor, &Temp4);              // Overwrite old known factor.
+    setLinkedBigInteger(&pstCurFactor->ptrFactor, &Temp4);
     (void)BigIntDivide(&Temp2, &Temp3, &Temp4);          // Divide by this factor.
     expon = PowerCheck(&Temp4, &Temp3);
     if (expon > 1)
     {
       pstNewFactor->multiplicity *= expon;
     }
-    NumberLength = Temp3.nbrLimbs;
-    BigInteger2IntArray(ptrNewFactorLimbs, &Temp3);      
-    pstNewFactor->ptrFactor = ptrNewFactorLimbs;
+    setLinkedBigInteger(&pstNewFactor->ptrFactor, &Temp3);
     pstNewFactor->upperBound = pstCurFactor->upperBound;
     int ecNumber = EC % 50000000;
     if (typeFactor < 50000000)
@@ -1604,13 +1564,13 @@ static void insertBigFactor(struct sFactors *pstFactors, const BigInteger *divis
     }
     pstNewFactor++;
     pstFactors->multiplicity++;
-    ptrNewFactorLimbs += 1 + Temp3.nbrLimbs;
     pstCurFactor++;
   }
   // Sort factors in ascending order. If two factors are equal, coalesce them.
   // Divide number by factor just found.
   SortFactors(pstFactors);
 }
+
 #ifdef __EMSCRIPTEN__
 void showECMStatus(void)
 {
@@ -1631,17 +1591,26 @@ void showECMStatus(void)
   copyStr(&ptrStatus, "4<p>");
   formatString(&ptrStatus, LITERAL_PROCESS_EXP1, elapsedTime / 10);  // Time elapsed:
   int percentage;
-  switch (StepECM)
+  switch (progressStep)
   {
-  case 1:
+  case ECM_STEP1_BODY:
     percentage = intPrime / (intStep1Bound / 100);
     formatString(&ptrStatus, LITERAL_SHOW_ECM_STATUS1, percentage);   // Step 1: xx%
     break;
-  case 2:
+  case ECM_STEP2_BODY:
     percentage = (maxIndexM == 0) ? 0 : (int)(longPrime / (longStep2Bound / 100));
     formatString(&ptrStatus, LITERAL_SHOW_ECM_STATUS2, percentage);   // Step 2: xx %
     break;
-  case 3:
+  case ECM_STEP1_GCD:
+    copyStr(&ptrStatus, LITERAL_SHOW_ECM_STATUS4);   // Step 1: GCD
+    break;
+  case ECM_STEP2_GCD:
+    copyStr(&ptrStatus, LITERAL_SHOW_ECM_STATUS5);   // Step 2: GCD
+    break;
+  case ECM_STEP2_INIT:
+    copyStr(&ptrStatus, LITERAL_SHOW_ECM_STATUS6);   // Step 2: Init
+    break;
+  case SHOW_PROGRESS:
     formatString(&ptrStatus, LITERAL_SHOW_ECM_STATUS3, percentageBPSW); // Progress: xx%
     break;
   default:
@@ -1679,8 +1648,7 @@ static void SaveFactors(const struct sFactors *pstFactors)
       *ptrText = '*';
       ptrText++;
     }
-    NumberLength = *pstCurFactor->ptrFactor;
-    IntArray2BigInteger(pstCurFactor->ptrFactor, &bigint);
+    getBigIntegerFromLinked(pstCurFactor->ptrFactor, &bigint);
     BigInteger2Dec(&ptrText, &bigint, -100000);   // Factors are saved in decimal.
     *ptrText = '^';
     ptrText++;
@@ -1881,23 +1849,19 @@ static int factorCarmichael(BigInteger *pValue, struct sFactors *pstFactors)
   return factorsFound;
 }
 
-static void factorSmallInt(int intToFactor, int* factors, struct sFactors* pstFactors)
+static void factorSmallInt(int intToFactor, struct sFactors* pstFactors)
 {
   int toFactor = intToFactor;
   int factorsFound = 0;
   int primeFactor;
   int multiplicity;
   struct sFactors* ptrFactor = pstFactors + 1;
-  int* ptrFactorLimbs = factors;
   if (toFactor <= 3)
   {     // Only one factor.
-    ptrFactor->ptrFactor = ptrFactorLimbs;
+    intToLinkedBigInt(&ptrFactor->ptrFactor, toFactor);
     ptrFactor->multiplicity = 1;
     ptrFactor->type = 0;
     ptrFactor->upperBound = 0;
-    *ptrFactorLimbs = 1;
-    ptrFactorLimbs++;
-    *ptrFactorLimbs = toFactor;
     pstFactors->multiplicity = 1;
     return;
   }
@@ -1913,14 +1877,10 @@ static void factorSmallInt(int intToFactor, int* factors, struct sFactors* pstFa
     if (multiplicity > 0)
     {
       factorsFound++;
-      ptrFactor->ptrFactor = ptrFactorLimbs;
+      intToLinkedBigInt(&ptrFactor->ptrFactor, primeFactor);
       ptrFactor->multiplicity = multiplicity;
       ptrFactor->type = 0;
       ptrFactor->upperBound = 0;
-      *ptrFactorLimbs = 1;
-      ptrFactorLimbs++;
-      *ptrFactorLimbs = primeFactor;
-      ptrFactorLimbs++;
       ptrFactor++;
     }
   }
@@ -1941,27 +1901,20 @@ static void factorSmallInt(int intToFactor, int* factors, struct sFactors* pstFa
     if (multiplicity > 0)
     {
       factorsFound++;
-      ptrFactor->ptrFactor = ptrFactorLimbs;
+      intToLinkedBigInt(&ptrFactor->ptrFactor, primeFactor);
       ptrFactor->multiplicity = multiplicity;
       ptrFactor->type = 0;
       ptrFactor->upperBound = 0;
-      *ptrFactorLimbs = 1;
-      ptrFactorLimbs++;
-      *ptrFactorLimbs = primeFactor;
-      ptrFactorLimbs++;
       ptrFactor++;
     }
   }
   if (toFactor > 1)
   {
     factorsFound++;
-    ptrFactor->ptrFactor = ptrFactorLimbs;
+    intToLinkedBigInt(&ptrFactor->ptrFactor, toFactor);
     ptrFactor->multiplicity = 1;
     ptrFactor->type = 0;
     ptrFactor->upperBound = 0;
-    *ptrFactorLimbs = 1;
-    ptrFactorLimbs++;
-    *ptrFactorLimbs = toFactor;
   }
   pstFactors->multiplicity = factorsFound;
 }
@@ -1970,7 +1923,6 @@ static enum eTrialFactorRetCode performTrialDivision(struct sFactors* pstFactors
   struct sFactors* pstCurFactor)
 {
   int nbrLimbs;
-  const int* ptrFactor;
   int upperBoundIndex;
   int remainder;
   int upperBound = pstCurFactor->upperBound;
@@ -2001,11 +1953,9 @@ static enum eTrialFactorRetCode performTrialDivision(struct sFactors* pstFactors
       }
     }
   }
-  ptrFactor = pstCurFactor->ptrFactor;
-  nbrLimbs = *ptrFactor;
-  NumberLength = *pstCurFactor->ptrFactor;
-  IntArray2BigInteger(pstCurFactor->ptrFactor, &prime);
+  getBigIntegerFromLinked(pstCurFactor->ptrFactor, &prime);
   NumberLength = prime.nbrLimbs;
+  nbrLimbs = NumberLength;
 #ifdef __EMSCRIPTEN__
   char* ptrText = ShowFactoredPart(&prime, pstFactors);
   if (skipPrimality)
@@ -2016,12 +1966,12 @@ static enum eTrialFactorRetCode performTrialDivision(struct sFactors* pstFactors
   formatString(&ptrText, LITERAL_PERFORM_TRIAL_DIV1);
   ShowLowerText();
 #endif
+  getBigIntegerFromLinked(pstCurFactor->ptrFactor, &common.trialDiv.cofactor);
   while ((upperBound < 100000) && (nbrLimbs > 1))
   {        // Number has at least 2 limbs: Trial division by small numbers.
     if (pstCurFactor->upperBound != 0)
     {            // Factor found.
-      ptrFactor = pstCurFactor->ptrFactor;
-      remainder = RemDivBigNbrByInt((const limb*)(ptrFactor + 1), upperBound, nbrLimbs);
+      remainder = getRemainder(&common.trialDiv.cofactor, upperBound);
       if (remainder == 0)
       {
         // Small factor found. Find the exponent.
@@ -2066,7 +2016,7 @@ static enum eTrialFactorRetCode performTrialDivision(struct sFactors* pstFactors
   }
   if (nbrLimbs == 1)
   {
-    int dividend = *(ptrFactor + 1);
+    int dividend = pstCurFactor->ptrFactor->node[2];
     while ((upperBound < 65535) &&
       (((unsigned int)upperBound * (unsigned int)upperBound) <= (unsigned int)dividend))
     {              // Trial division by small numbers.
@@ -2084,15 +2034,67 @@ static enum eTrialFactorRetCode performTrialDivision(struct sFactors* pstFactors
   return CONTINUE_FACTORIZATION;
 }
 
-void factor(const BigInteger* toFactor, const int* number, int* factors, struct sFactors* pstFactors)
+void factor(const BigInteger* toFactor, const int* number, struct sFactors* pstFactors)
 {
-  factorExt(toFactor, number, factors, pstFactors, NULL);
+  factorExt(toFactor, number, pstFactors, NULL);
 }
+
+#ifdef FACTORIZATION_APP
+static void arrLimbsToBigInt(BigInteger *dest, int nbrLength, const limb *ptrNbr)
+{
+  dest->nbrLimbs = nbrLength;
+  dest->sign = SIGN_POSITIVE;
+  (void)memcpy(dest->limbs, ptrNbr, nbrLength * sizeof(limb));
+  // Adjust length if there are leading zero limbs.
+  while (dest->nbrLimbs > 1 && dest->limbs[dest->nbrLimbs - 1].x == 0)
+  {
+    dest->nbrLimbs--;
+  }
+}
+
+// ptrFermatResidue points to 2^(n-1) mod n and then to n.
+// n = fq (where f = potentialPrime and q is the cofector).
+// If 2^(q-1) != 2^(fq-1) (mod f), then f is composite, so return TRFC_COMPOSITE,
+// otherwise a BPSW test is required and return TRFC_BPSW_REQUIRED.
+static int testFermatResidueComposite(const BigInteger *potentialPrime, const limb *ptrFermatResidue)
+{
+  int fermatResidueLen = ptrFermatResidue->x;
+  if (potentialPrime->nbrLimbs * 2 < fermatResidueLen)
+  {    // The number of limbs in potentialPrime is too short to perform this test.
+       // Perform BPSW test instead. It will be faster.
+    return TRFC_BPSW_REQUIRED;
+  }
+  // Get fermat residue 2^(n-1) (mod n).
+  arrLimbsToBigInt(&common.ecm.Temp1, fermatResidueLen, ptrFermatResidue + 1);
+  // Get n.
+  arrLimbsToBigInt(&common.ecm.Temp2, fermatResidueLen, ptrFermatResidue + fermatResidueLen + 1);
+  // Get cofactor q.
+  (void)BigIntDivide(&common.ecm.Temp2, potentialPrime, &common.ecm.Temp3);
+  // Get 2^(fq-1) (mod f).
+  (void)BigIntRemainder(&common.ecm.Temp1, potentialPrime, &common.ecm.Temp2);
+  addbigint(&common.ecm.Temp3, -1);   // cofactor - 1 = q - 1.
+  NumberLength = potentialPrime->nbrLimbs;
+  int nbrBytes = NumberLength * (int)sizeof(limb);
+  memcpy(TestNbr, potentialPrime->limbs, nbrBytes);
+  GetMontgomeryParms(NumberLength);
+  // Set base to 2.
+  intToBigInteger(&common.ecm.Temp1, 2);
+  // Compute 2^(q-1) (mod f).
+  // Base can be overwritten because it is copied to another variable
+  // when converted to Montgomery format but exponent cannot be overwritten.
+  BigIntModularPower(&common.ecm.Temp1, &common.ecm.Temp3, &common.ecm.Temp1);
+  if (TestBigNbrEqual(&common.ecm.Temp1, &common.ecm.Temp2))
+  {
+    return TRFC_BPSW_REQUIRED;   // BPSW test is required.
+  }
+  return TRFC_COMPOSITE;         // potentialPrime is composite.
+}
+#endif
 
 // pstFactors -> ptrFactor points to end of factors.
 // pstFactors -> multiplicity indicates the number of different factors.
 void factorExt(const BigInteger *toFactor, const int *number, 
-  int *factors, struct sFactors *pstFactors, char *pcKnownFactors)
+  struct sFactors *pstFactors, char *pcKnownFactors)
 {
   char* ptrKnownFactors = pcKnownFactors;
   struct sFactors *pstCurFactor;
@@ -2104,18 +2106,10 @@ void factorExt(const BigInteger *toFactor, const int *number,
   text = (char *)&common.ecm.buffer[20 * MAX_LEN]; // Reuse ECM second step root location.
   CopyBigInt(&tofactor, toFactor);
   initializeSmallPrimes(smallPrimes);
-  if (toFactor->nbrLimbs == 1)
-  {
-    factorSmallInt(toFactor->limbs[0].x, factors, pstFactors);
-    return;
-  }
-#ifdef FACTORIZATION_APP
-  oldNbrFactors = 0;
-#endif
-  NextEC = -1;
-  EC = 1;
-  NumberLength = toFactor->nbrLimbs;
   GetYieldFrequency();
+#ifdef FACTORIZATION_APP
+  ptrFermatResidues = fermatResidues;
+#endif
 #ifdef __EMSCRIPTEN__
   oldTimeElapsed = 0;
   lModularMult = 0;
@@ -2130,17 +2124,29 @@ void factorExt(const BigInteger *toFactor, const int *number,
   originalTenthSecond = tenths();
   modmultCallback = showECMStatus;   // Set callback.
 #endif
+  if (toFactor->nbrLimbs == 1)
+  {
+    factorSmallInt(toFactor->limbs[0].x, pstFactors);
+    return;
+  }
+#ifdef FACTORIZATION_APP
+  oldNbrFactors = 0;
+#endif
+  NextEC = -1;
+  EC = 1;
+  NumberLength = toFactor->nbrLimbs;
+  GetYieldFrequency();
   pstCurFactor = pstFactors + 1;
   if (ptrKnownFactors == NULL)
   {   // No factors known.
-    int lenBytes = (1 + *number) * (int)sizeof(int);
-    (void)memcpy(factors, number, lenBytes);
     pstFactors->multiplicity = 1;
-    pstFactors->ptrFactor = factors + 1 + *factors;
+    pstFactors->ptrFactor = NULL;
     pstFactors->upperBound = 0;
+    pstFactors->ptrFermatResidue = NULL;
     pstCurFactor->multiplicity = 1;
-    pstCurFactor->ptrFactor = factors;
+    setLinkedLimbs(&pstCurFactor->ptrFactor, (const limb *)number);
     pstCurFactor->upperBound = 2;
+    pstCurFactor->ptrFermatResidue = NULL;
 #ifdef __EMSCRIPTEN__
     SaveFactors(pstFactors);
 #endif
@@ -2148,14 +2154,14 @@ void factorExt(const BigInteger *toFactor, const int *number,
   else if (*ptrKnownFactors == '!')
   {   // Force going to SIQS.
     NextEC = 0;
-    int lenBytes = (1 + *number) * (int)sizeof(int);
-    (void)memcpy(factors, number, lenBytes);
     pstFactors->multiplicity = 1;
-    pstFactors->ptrFactor = factors + 1 + *factors;
+    pstFactors->ptrFactor = NULL;
     pstFactors->upperBound = 0;
+    pstFactors->ptrFermatResidue = NULL;
     pstCurFactor->multiplicity = 1;
-    pstCurFactor->ptrFactor = factors;
+    setLinkedLimbs(&pstCurFactor->ptrFactor, (const limb *)number);
     pstCurFactor->upperBound = 2;
+    pstCurFactor->ptrFermatResidue = NULL;
 #ifdef __EMSCRIPTEN__
     SaveFactors(pstFactors);
 #endif
@@ -2163,7 +2169,7 @@ void factorExt(const BigInteger *toFactor, const int *number,
   else
   {   // Insert factors saved on Web Storage.
     pstFactors->multiplicity = 0;
-    pstFactors->ptrFactor = factors;
+    pstFactors->ptrFactor = NULL;
     while (*ptrKnownFactors != 0)
     {
       size_t diffPtrs;
@@ -2175,8 +2181,7 @@ void factorExt(const BigInteger *toFactor, const int *number,
       *ptrCharFound = 0;
       diffPtrs = ptrCharFound - ptrKnownFactors;
       Dec2Bin(ptrKnownFactors, prime.limbs, (int)diffPtrs, &prime.nbrLimbs);
-      NumberLength = prime.nbrLimbs;  // Set number of limbs.
-      BigInteger2IntArray(pstFactors->ptrFactor, &prime);
+      setLinkedBigInteger(&pstCurFactor->ptrFactor, &prime);
       ptrKnownFactors = ptrCharFound + 1;
       if (getNextInteger(&ptrKnownFactors, &pstCurFactor->multiplicity, '('))
       {     // Error on processing exponent.
@@ -2203,8 +2208,7 @@ void factorExt(const BigInteger *toFactor, const int *number,
         pstCurFactor->type = 0;
       }
       pstFactors->multiplicity++;
-      pstCurFactor->ptrFactor = pstFactors->ptrFactor;
-      pstFactors->ptrFactor += *pstFactors->ptrFactor;
+      pstCurFactor->ptrFermatResidue = NULL;
       pstFactors->ptrFactor++;
       pstCurFactor++;
       if (*ptrKnownFactors == '*')
@@ -2277,7 +2281,7 @@ void factorExt(const BigInteger *toFactor, const int *number,
     if (rc == CONTINUE_FACTORIZATION)
     {
 #ifdef FACTORIZATION_APP
-      StepECM = 0;
+      progressStep = NO_PROGRESS;
 #else
       char temp[100];
       char* ptrTemp = temp;
@@ -2290,7 +2294,7 @@ void factorExt(const BigInteger *toFactor, const int *number,
       initFactorFields();
       if (expon > 1)
       {
-        BigInteger2IntArray(pstCurFactor->ptrFactor, &prime);
+        setLinkedBigInteger(&pstCurFactor->ptrFactor, &prime);
         pstCurFactor->multiplicity *= expon;
         SortFactors(pstFactors);
         // Factor order has been changed. Restart factorization.
@@ -2309,15 +2313,15 @@ void factorExt(const BigInteger *toFactor, const int *number,
   {  // No small factor. Check whether the number is prime or prime power.
     factorNbr++;
     pstCurFactor++;
-    NumberLength = *pstCurFactor->ptrFactor;
+    getBigIntegerFromLinked(pstCurFactor->ptrFactor, &prime);
+    NumberLength = prime.nbrLimbs;
     initFactorFields();
-    IntArray2BigInteger(pstCurFactor->ptrFactor, &prime);
     NumberLength = power.nbrLimbs;
 #ifdef __EMSCRIPTEN__
     SaveFactors(pstFactors);
 #endif
 #ifdef FACTORIZATION_APP
-    if (skipPrimality && *(pstCurFactor->ptrFactor) > 100)
+    if (skipPrimality && prime.nbrLimbs > 100)
     {   // Factor is large. Skip primality assumes it is composite, so start factoring it.
       skipPrimality = false;
       result = 1;
@@ -2331,7 +2335,26 @@ void factorExt(const BigInteger *toFactor, const int *number,
       }
       int64_t oldModularMult = lModularMult;
 #endif
-      result = BpswPrimalityTest(&prime, pstFactors);
+      if (pstCurFactor->ptrFermatResidue == NULL)
+      {
+        // Perform BPSW test to check whether number is prime.
+        pstCurFactor->ptrFermatResidue = ptrFermatResidues;
+        ptrFermatResidues->x = 0;
+        result = BpswPrimalityTest(&prime, pstFactors, ptrFermatResidues);
+        ptrFermatResidues += 2 * ptrFermatResidues->x + 1;   // Move pointer to next location.
+      }
+      else if (pstCurFactor->ptrFermatResidue->x == 0)
+      {
+        result = 0;
+      }
+      else
+      {
+        result = testFermatResidueComposite(&prime, pstCurFactor->ptrFermatResidue);
+        if (result == TRFC_BPSW_REQUIRED)
+        {    // Not declared composite. Perform BPSW test to check whether number is prime.
+          result = BpswPrimalityTest(&prime, pstFactors, NULL);
+        }
+      }
 #ifdef __EMSCRIPTEN__
       nbrPrimalityTests++;
       primeModMult += lModularMult - oldModularMult;
@@ -2341,7 +2364,7 @@ void factorExt(const BigInteger *toFactor, const int *number,
       }
 #endif
     }
-#else
+#else     // Not FACTORIZATION_APP
     result = BpswPrimalityTest(&prime);
 #endif
 
@@ -2416,13 +2439,6 @@ EXTERNALIZE char *getFactorsAsciiPtr(void)
   return text;
 }
 
-static void intArrayToBigInteger(const int *ptrValues, BigInteger *bigint)
-{
-  bigint->sign = SIGN_POSITIVE;
-  bigint->nbrLimbs = *ptrValues;
-  (void)memcpy(bigint->limbs, ptrValues + 1, *ptrValues * sizeof(int));
-}
-
 // Find Euler's Totient as the product of p^(e-1)*(p-1) where p=prime and e=exponent.
 void Totient(BigInteger *result)
 {
@@ -2432,14 +2448,14 @@ void Totient(BigInteger *result)
   pstFactor = &astFactorsMod[1];
   for (int factorNumber = 1; factorNumber <= astFactorsMod[0].multiplicity; factorNumber++)
   {
-    intArrayToBigInteger(pstFactor->ptrFactor, &factorValue);
+    getBigIntegerFromLinked(pstFactor->ptrFactor, &factorValue);
     if ((factorValue.nbrLimbs == 1) && (factorValue.limbs[0].x == 1))
     {   // If factor is 1 do not do anything.
       continue;
     }
     (void)BigIntPowerIntExp(&factorValue, pstFactor->multiplicity - 1, &TempVar);   // p^(e-1)
     (void)BigIntMultiply(result, &TempVar, result);
-    intArrayToBigInteger(pstFactor->ptrFactor, &TempVar);
+    getBigIntegerFromLinked(pstFactor->ptrFactor, &TempVar);
     addbigint(&TempVar, -1);   // p-1
     (void)BigIntMultiply(result, &TempVar, result);
     pstFactor++;
@@ -2454,15 +2470,15 @@ void NumFactors(BigInteger* result)
 void MinFactor(BigInteger* result)
 {
   const struct sFactors* pstFactor = &astFactorsMod[1];
-  intArrayToBigInteger(pstFactor->ptrFactor, result);
+  getBigIntegerFromLinked(pstFactor->ptrFactor, result);
   for (int factorNumber = 2; factorNumber <= astFactorsMod[0].multiplicity; factorNumber++)
   {
     pstFactor++;
-    intArrayToBigInteger(pstFactor->ptrFactor, &factorValue);
+    getBigIntegerFromLinked(pstFactor->ptrFactor, &factorValue);
     BigIntSubt(&factorValue, result, &factorValue);
     if (factorValue.sign == SIGN_NEGATIVE)
     {
-      intArrayToBigInteger(pstFactor->ptrFactor, result);
+      getBigIntegerFromLinked(pstFactor->ptrFactor, result);
     }
   }
 }
@@ -2470,15 +2486,15 @@ void MinFactor(BigInteger* result)
 void MaxFactor(BigInteger* result)
 {
   const struct sFactors* pstFactor = &astFactorsMod[1];
-  intArrayToBigInteger(pstFactor->ptrFactor, result);
+  getBigIntegerFromLinked(pstFactor->ptrFactor, result);
   for (int factorNumber = 2; factorNumber <= astFactorsMod[0].multiplicity; factorNumber++)
   {
     pstFactor++;
-    intArrayToBigInteger(pstFactor->ptrFactor, &factorValue);
+    getBigIntegerFromLinked(pstFactor->ptrFactor, &factorValue);
     BigIntSubt(&factorValue, result, &factorValue);
     if (factorValue.sign == SIGN_POSITIVE)
     {
-      intArrayToBigInteger(pstFactor->ptrFactor, result);
+      getBigIntegerFromLinked(pstFactor->ptrFactor, result);
     }
   }
 }
@@ -2491,14 +2507,14 @@ void SumOfDivisors(BigInteger *result)
   pstFactor = &astFactorsMod[1];
   for (int factorNumber = 1; factorNumber <= astFactorsMod[0].multiplicity; factorNumber++)
   {
-    intArrayToBigInteger(pstFactor->ptrFactor, &factorValue);
+    getBigIntegerFromLinked(pstFactor->ptrFactor, &factorValue);
     if ((factorValue.nbrLimbs == 1) && (factorValue.limbs[0].x == 1))
     {   // If factor is 1 do not do anything.
       continue;
     }
     (void)BigIntPowerIntExp(&factorValue, pstFactor->multiplicity + 1, &Temp1);   // p^(e+1)
     addbigint(&Temp1, -1);                         // p^(e+1)-1
-    intArrayToBigInteger(pstFactor->ptrFactor, &Temp2);
+    getBigIntegerFromLinked(pstFactor->ptrFactor, &Temp2);
     addbigint(&Temp2, -1);                         // p-1
     (void)BigIntDivide(&Temp1, &Temp2, &Temp3);    // (p^(e+1)-1) / (p-1)
     (void)BigIntMultiply(result, &Temp3, result);  // Multiply result by this value.
@@ -2514,7 +2530,7 @@ void NumberOfDivisors(BigInteger *result)
   pstFactor = &astFactorsMod[1];
   for (int factorNumber = 1; factorNumber <= astFactorsMod[0].multiplicity; factorNumber++)
   {
-    intArrayToBigInteger(pstFactor->ptrFactor, &factorValue);
+    getBigIntegerFromLinked(pstFactor->ptrFactor, &factorValue);
     if ((factorValue.nbrLimbs == 1) && (factorValue.limbs[0].x == 1))
     {   // If factor is 1 do not do anything.
       continue;
@@ -2522,4 +2538,9 @@ void NumberOfDivisors(BigInteger *result)
     multint(result, result, pstFactor->multiplicity + 1);
     pstFactor++;
   }
+}
+
+void initFactorsMod(void)
+{
+  memset(astFactorsMod, 0, sizeof(astFactorsMod));
 }

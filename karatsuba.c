@@ -33,6 +33,18 @@ static limb accumulatedProd[MAX_LEN_MULT];
 static limb partialProd[MAX_LEN_MULT];
 static int karatLength;
 static void Karatsuba(int numLen);
+static void computeFinalProduct(limb* base, int nbrLen, int sign, const limb* diff);
+int absSubtract(const limb* minuend, const limb* subtrahend,
+  limb* result, int nbrLen);
+
+struct stKaratsubaStack
+{
+  int idxFactor1;
+  int sign;
+  int stage;
+};
+
+static struct stKaratsubaStack astKaratsubaStack[16];
 
 void multiply(const limb* factor1, const limb* factor2, limb* result,
   int len, int* pResultLen)
@@ -158,19 +170,18 @@ void multiplyWithBothLen(const limb* factor1, const limb* factor2, limb* result,
   }
 }
 
+#ifndef __ANDROID__
 // The return value is the sign: true: negative.
 // In result the absolute value of the difference is computed.
-static int absSubtract(int idxMinuend, int idxSubtrahend,
-                       int idxResult, int nbrLen)
+int absSubtract(const limb *minuend, const limb* subtrahend,
+                       limb* result, int nbrLen)
 {
-  int indexMinuend = idxMinuend;
-  int indexSubtrahend = idxSubtrahend;
   int sign = 0;
   unsigned int borrow;
   int i;
-  limb *ptrArray;
-  const limb* ptrMinuend = &arr[indexMinuend];
-  const limb* ptrSubtrahend = &arr[indexSubtrahend];
+  limb *ptrDifference;
+  const limb* ptrMinuend = minuend;
+  const limb* ptrSubtrahend = subtrahend;
   for (i = nbrLen-1; i>=0; i--)
   {
     if ((ptrMinuend + i)->x != (ptrSubtrahend + i)->x)
@@ -179,47 +190,42 @@ static int absSubtract(int idxMinuend, int idxSubtrahend,
     }
   }
   if ((i>=0) && ((ptrMinuend + i)->x < (ptrSubtrahend + i)->x))
-  {
+  {  // The difference is negative. Swap minuend and subtrahend.
     sign = 1;
-    i = indexMinuend;    // Exchange minuend and subtrahend.
-    indexMinuend = indexSubtrahend;
-    indexSubtrahend = i;
+    ptrMinuend = subtrahend;
+    ptrSubtrahend = minuend;
   }
-  ptrArray = &arr[idxResult];
-  indexMinuend -= idxResult;
-  indexSubtrahend -= idxResult;
+  else
+  {
+    ptrMinuend = minuend;
+    ptrSubtrahend = subtrahend;
+  }
+  ptrDifference = result;
   borrow = 0U;
   for (i = nbrLen; i > 0; i -= 2)
   {
-    borrow = (unsigned int)(ptrArray + indexMinuend)->x - (unsigned int)(ptrArray + indexSubtrahend)->x -
+    borrow = (unsigned int)ptrMinuend->x - (unsigned int)ptrSubtrahend->x -
       (borrow >> BITS_PER_GROUP);
-    ptrArray->x = UintToInt(borrow & MAX_VALUE_LIMB);
-    ptrArray++;
-    borrow = (unsigned int)(ptrArray + indexMinuend)->x - (unsigned int)(ptrArray + indexSubtrahend)->x -
+    ptrDifference->x = UintToInt(borrow & MAX_VALUE_LIMB);
+    ptrDifference++;
+    borrow = (unsigned int)(ptrMinuend + 1)->x - (unsigned int)(ptrSubtrahend + 1)->x -
       (borrow >> BITS_PER_GROUP);
-    ptrArray->x = UintToInt(borrow & MAX_VALUE_LIMB);
-    ptrArray++;
+    ptrDifference->x = UintToInt(borrow & MAX_VALUE_LIMB);
+    ptrDifference++;
+    ptrMinuend += 2;
+    ptrSubtrahend += 2;
   }
   return sign;
 }
 
-struct stKaratsubaStack
-{
-  int idxFactor1;
-  int sign;
-  int stage;
-};
-
-static struct stKaratsubaStack astKaratsubaStack[16];
-
-inline static void computeFinalProduct(int nbrLen, int idxFactor1, int sign, int diffIndex)
+static void computeFinalProduct(limb *base, int nbrLen, int sign, const limb *diff)
 {
   int i;
   int halfLength = nbrLen / 2;
   // Process all carries at the end.
   // Obtain (b+1)(xH*yH*b + xL*yL) = xH*yH*b^2 + (xL*yL+xH*yH)*b + xL*yL
   // The first and last terms are already in correct locations.
-  limb* ptrResult = &arr[idxFactor1 + halfLength];
+  limb* ptrResult = base + halfLength;
   unsigned int carry1First = 0U;
   unsigned int carry1Second = 0U;
   unsigned int carry2Second = 0U;
@@ -276,8 +282,8 @@ inline static void computeFinalProduct(int nbrLen, int idxFactor1, int sign, int
     ptrResult->x = (int)carry2Second & MAX_INT_NBR;
   }
   // Compute final product.
-  ptrHigh = &arr[diffIndex];
-  ptrResult = &arr[idxFactor1 + halfLength];
+  ptrHigh = diff;
+  ptrResult = base + halfLength;
   if (sign != 0)
   {            // (xH-xL) * (yL-yH) is negative.
     unsigned int borrow = 0U;
@@ -335,6 +341,7 @@ inline static void computeFinalProduct(int nbrLen, int idxFactor1, int sign, int
     }
   }
 }
+#endif
 
 inline static void belowKaratsubaCutoff(int nbrLen, int idxFactor1, int idxFactor2)
 {
@@ -434,9 +441,10 @@ static void Karatsuba(int numLen)
       
       // At this moment the order is: xL, yL, xH, yH.
       // Get absolute values of (xH-xL) and (yL-yH) and the signs.
-      sign = absSubtract(idxFactor1, idxFactor2, diffIndex, halfLength);
-      sign ^= absSubtract(idxFactor2 + halfLength, idxFactor1 + halfLength,
-        diffIndex + halfLength, halfLength);
+      sign = absSubtract(&arr[idxFactor1], &arr[idxFactor2],
+                         &arr[diffIndex], halfLength);
+      sign ^= absSubtract(&arr[idxFactor2 + halfLength], &arr[idxFactor1 + halfLength],
+        &arr[diffIndex + halfLength], halfLength);
       // Save current parameters in stack.
       pstKaratsubaStack->idxFactor1 = idxFactor1;
       pstKaratsubaStack->sign = sign;
@@ -465,7 +473,7 @@ static void Karatsuba(int numLen)
       stage = 0;         // Start new Karatsuba multiplication.
       break;
     default:
-      computeFinalProduct(nbrLen, idxFactor1, sign, diffIndex);
+      computeFinalProduct(&arr[idxFactor1], nbrLen, sign, &arr[diffIndex]);
       nbrLen *= 2;
       diffIndex -= nbrLen;
       pstKaratsubaStack--;

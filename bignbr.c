@@ -1961,31 +1961,59 @@ void initializeSmallPrimes(int* pSmallPrimes)
   }
 }
 
+#ifdef FACTORIZATION_APP
+static void getFermatResidue(int ctr, int nbrTrailingBitsZeroExponent, limb *fermatResidue)
+{
+  if (fermatResidue == NULL)
+  {
+    return;
+  }
+  for (int bitNbr = ctr; bitNbr < nbrTrailingBitsZeroExponent; bitNbr++)
+  {
+    modmult(Mult1, Mult1, Mult1);
+  }
+  // Convert from Montgomery format to standard format.
+  int nbrBytes = NumberLength * (int)sizeof(limb);
+  (void)memset(Mult4, 0, nbrBytes);
+  Mult4[0].x = 1;
+  modmult(Mult1, Mult4, fermatResidue + 1); // Store Fermat residue in standard format.
+  fermatResidue->x = NumberLength;   // Store length of Fermat residue.
+  // Store number whose primality is being tested.
+  memcpy(fermatResidue + NumberLength + 1, TestNbr, nbrBytes);
+}
+#endif
+
+// Perform 2-SPRP test (Strong Probable Prime test with base 2).
+// Fermat residue is returned in fermatResidue if it is not NULL.
+// This is 2^(n-1) mod n not in standard (not Montgomery) format.
 #if defined(__EMSCRIPTEN__) && defined(FACTORIZATION_APP)
 static int Perform2SPRPtest(int nbrLimbs, const limb* limbs, const struct sFactors* pstFactors,
-  const BigInteger *pValue)
+  const BigInteger *pValue, limb *fermatResidue)
+#elif defined(FACTORIZATION_APP)
+static int Perform2SPRPtest(int nbrLimbs, const limb* limbs, limb* fermatResidue)
 #else
 static int Perform2SPRPtest(int nbrLimbs, const limb* limbs)
 #endif
 {
   int Mult3Len;
-  int ctr;
+  int nbrTrailingBitsZeroExponent;
   int lenBytes;
+  NumberLength = nbrLimbs;
 #ifdef __EMSCRIPTEN__
 #ifdef FACTORIZATION_APP
   mmCback modmultCallbackBak = modmultCallback;
   modmultCallback = NULL;
   if (nbrLimbs > 5)
-  {   // Show text only if testing primality time is noticeable.
+  { // Show text only if testing primality time is noticeable.
     char* ptrText;
-    StepECM = 3;   // Show progress (in percentage) of BPSW primality test.
+    // Show progress (in percentage) of BPSW primality test.
+    progressStep = SHOW_PROGRESS;
     ptrText = ShowFactoredPart(pValue, pstFactors);
     // Step 1 of BPSW probable prime algorithm: Strong Miller-Rabin with base 2.
     formatString(&ptrText, "<p>$1s</p>", LITERAL_STEP1_BPSW);
     ShowLowerText();
     if (nbrLimbs > 30)
     {
-      NumberLength = nbrLimbs;
       GetYieldFrequency();
       modmultCallback = showECMStatus;
     }
@@ -1993,10 +2021,11 @@ static int Perform2SPRPtest(int nbrLimbs, const limb* limbs)
   else
   {
     int newSecond = (int)(tenths() - originalTenthSecond) / 10;
-    StepECM = 0;
+    progressStep = NO_PROGRESS;
     if (newSecond != savedSecond)
     {                // At least a second has passed.
-      StepECM = 3;   // Show progress (in percentage) of BPSW primality test.
+         // Show progress (in percentage) of BPSW primality test.
+      progressStep = SHOW_PROGRESS;
       (void)ShowFactoredPart(pValue, pstFactors);
       ShowLowerText();
       savedSecond = newSecond;
@@ -2021,7 +2050,7 @@ static int Perform2SPRPtest(int nbrLimbs, const limb* limbs)
   lenBytes = (nbrLimbs + 1) * (int)sizeof(valueQ[0]);
   (void)memcpy(Mult3, valueQ, lenBytes);
   Mult3Len = nbrLimbs;
-  DivideBigNbrByMaxPowerOf2(&ctr, Mult3, &Mult3Len);
+  DivideBigNbrByMaxPowerOf2(&nbrTrailingBitsZeroExponent, Mult3, &Mult3Len);
   lenBytes = nbrLimbs * (int)sizeof(limb);
   (void)memcpy(TestNbr, limbs, lenBytes);
   TestNbr[nbrLimbs].x = 0;
@@ -2047,48 +2076,63 @@ static int Perform2SPRPtest(int nbrLimbs, const limb* limbs)
   // If Mult1 != 1 and Mult1 = TestNbr-1, perform full test.
   if (!checkOne(Mult1, nbrLimbs) && !checkMinusOne(Mult1, nbrLimbs))
   {
-    int i;
-    for (i = 0; i < ctr; i++)
+    int bitNbr;
+    for (bitNbr = 0; bitNbr < nbrTrailingBitsZeroExponent; bitNbr++)
     {               // Loop that squares number.
       modmult(Mult1, Mult1, Mult4);
       if (checkOne(Mult4, nbrLimbs) != 0)
       {  // Current value is 1 but previous value is not 1 or -1: composite
-#if defined(__EMSCRIPTEN__) && defined(FACTORIZATION_APP)
-        StepECM = 0;    // Do not show progress.
+#ifdef FACTORIZATION_APP
+        progressStep = NO_PROGRESS;    // Do not show progress.
+#ifdef __EMSCRIPTEN__
         modmultCallback = modmultCallbackBak;
+#endif
+        getFermatResidue(bitNbr, nbrTrailingBitsZeroExponent, fermatResidue);
 #endif
         return 2;       // Composite. Not 2-strong probable prime.
       }
       if (checkMinusOne(Mult4, nbrLimbs) != 0)
       {
-#if defined(__EMSCRIPTEN__) && defined(FACTORIZATION_APP)
-        StepECM = 0;    // Do not show progress.
+#ifdef FACTORIZATION_APP
+        progressStep = NO_PROGRESS;    // Do not show progress.
+#ifdef __EMSCRIPTEN__
         modmultCallback = modmultCallbackBak;
+#endif
+        getFermatResidue(bitNbr, nbrTrailingBitsZeroExponent, fermatResidue);
 #endif
         return 0;         // Number is strong pseudoprime.
       }
       lenBytes = nbrLimbs * (int)sizeof(limb);
       (void)memcpy(Mult1, Mult4, lenBytes);
     }
-    if (i == ctr)
+    if (bitNbr == nbrTrailingBitsZeroExponent)
     {
-#if defined(__EMSCRIPTEN__) && defined(FACTORIZATION_APP)
-      StepECM = 0;      // Do not show progress.
+#ifdef FACTORIZATION_APP
+      progressStep = NO_PROGRESS;      // Do not show progress.
+#ifdef __EMSCRIPTEN__
       modmultCallback = modmultCallbackBak;
 #endif
-      return 1;         // Not 2-Fermat probable prime.
+      getFermatResidue(bitNbr, nbrTrailingBitsZeroExponent, fermatResidue);
+#endif
+      return 1;       // Not 2-Fermat probable prime.
     }
-#if defined(__EMSCRIPTEN__) && defined(FACTORIZATION_APP)
-    StepECM = 0;      // Do not show progress.
+#ifdef FACTORIZATION_APP
+    progressStep = NO_PROGRESS;      // Do not show progress.
+#ifdef __EMSCRIPTEN__
     modmultCallback = modmultCallbackBak;
+#endif
+    getFermatResidue(bitNbr, nbrTrailingBitsZeroExponent, fermatResidue);
 #endif
     return 2;         // Composite. Not 2-strong probable prime.
   }
-#if defined(__EMSCRIPTEN__) && defined(FACTORIZATION_APP)
-  StepECM = 0;        // Do not show progress.
+#ifdef FACTORIZATION_APP
+  progressStep = NO_PROGRESS;        // Do not show progress.
+#ifdef __EMSCRIPTEN__
   modmultCallback = modmultCallbackBak;
 #endif
-  return 0;
+  getFermatResidue(0, nbrTrailingBitsZeroExponent, fermatResidue);
+#endif
+  return 0;           // Probable prime. Number is 2-strong probable prime.
 }
 
 // Use the following formulas for duplicating Lucas numbers:
@@ -2140,12 +2184,12 @@ static int PerformStrongLucasTest(const BigInteger* pValue, int D, int signD)
 #ifdef FACTORIZATION_APP
   mmCback modmultCallbackBak = modmultCallback;
   modmultCallback = NULL;
-  StepECM = 0;
+  progressStep = NO_PROGRESS;
 #endif
   if (nbrLimbs > 5)
   {   // Show text only if testing primality time is noticeable.
 #ifdef FACTORIZATION_APP
-    StepECM = 3;   // Show progress (in percentage) of BPSW primality test.
+    progressStep = SHOW_PROGRESS;   // Show progress (in percentage) of BPSW primality test.
     ptrText = ShowFactoredPart(pValue, pstFactors);
 #else
     char text[200];
@@ -2220,7 +2264,7 @@ static int PerformStrongLucasTest(const BigInteger* pValue, int D, int signD)
   if (BigNbrIsZero(Mult3))
   {
 #if defined(__EMSCRIPTEN__) && defined(FACTORIZATION_APP)
-    StepECM = 0;      // Do not show progress.
+    progressStep = NO_PROGRESS;      // Do not show progress.
     modmultCallback = modmultCallbackBak;
 #endif
     return 0;         // Indicate number is probable prime.
@@ -2234,7 +2278,7 @@ static int PerformStrongLucasTest(const BigInteger* pValue, int D, int signD)
     if (BigNbrIsZero(Mult4))
     {
 #if defined(__EMSCRIPTEN__) && defined(FACTORIZATION_APP)
-      StepECM = 0;    // Do not show progress.
+      progressStep = NO_PROGRESS;    // Do not show progress.
       modmultCallback = modmultCallbackBak;
 #endif
       return 0;       // Indicate number is probable prime.
@@ -2242,7 +2286,7 @@ static int PerformStrongLucasTest(const BigInteger* pValue, int D, int signD)
     duplicateUandV(D, signD, nbrLimbs);
   }
 #if defined(__EMSCRIPTEN__) && defined(FACTORIZATION_APP)
-  StepECM = 0;     // Do not show progress.
+  progressStep = NO_PROGRESS;     // Do not show progress.
   modmultCallback = modmultCallbackBak;
 #endif
   return 3;        // Number does not pass strong Lucas test.
@@ -2261,7 +2305,8 @@ static int PerformStrongLucasTest(const BigInteger* pValue, int D, int signD)
 //         2 = composite: does not pass 2-SPRP test.
 //         3 = composite: does not pass strong Lucas test.
 #if FACTORIZATION_APP
-int BpswPrimalityTest(const BigInteger* pValue, const struct sFactors* pstFactors)
+int BpswPrimalityTest(const BigInteger* pValue, const struct sFactors* pstFactors,
+                      limb *fermatResidue)
 #else
 int BpswPrimalityTest(const BigInteger *pValue)
 #endif
@@ -2334,7 +2379,9 @@ int BpswPrimalityTest(const BigInteger *pValue)
     }
   }
 #if defined(__EMSCRIPTEN__) && defined(FACTORIZATION_APP)
-  retcode = Perform2SPRPtest(nbrLimbs, limbs, pstFactors, pValue);
+  retcode = Perform2SPRPtest(nbrLimbs, limbs, pstFactors, pValue, fermatResidue);
+#elif defined(FACTORIZATION_APP)
+  retcode = Perform2SPRPtest(nbrLimbs, limbs, fermatResidue);
 #else
   retcode = Perform2SPRPtest(nbrLimbs, limbs);
 #endif
@@ -2349,7 +2396,7 @@ int BpswPrimalityTest(const BigInteger *pValue)
   if (BigIntEqual(pValue, &tmp))
   {                  // Number is perfect square.
 #if defined(__EMSCRIPTEN__) && defined(FACTORIZATION_APP)
-    StepECM = 0;     // Do not show progress.
+    progressStep = NO_PROGRESS;     // Do not show progress.
 #endif
     return 3;        // Indicate number does not pass strong Lucas test.
   }

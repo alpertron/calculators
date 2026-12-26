@@ -24,6 +24,7 @@
 #include "factor.h"
 #include "expression.h"
 #include "commonstruc.h"
+#include "linkedbignbr.h"
 
 #define TOKEN_PRIMORIAL  39
 #define TOKEN_GCD        40
@@ -76,8 +77,7 @@ struct sFuncOperExpr stFuncOperGaussianExpr[] =
   {NULL, 0, 0},
 };
 
-extern int comprStackValues[COMPR_STACK_SIZE];
-extern int comprStackOffset[PAREN_STACK_SIZE];
+extern struct linkedBigInt *exprStack[EXPR_STACK_SIZE];
 extern int stackIndex;
 #ifdef __ANDROID__
   extern limb Mult1[MAX_LEN];
@@ -108,43 +108,22 @@ static enum eExprErr ModInv(const BigInteger* RealNbr, const BigInteger* ImagNbr
   const BigInteger* RealMod, const BigInteger* ImagMod,
   BigInteger* Result);
 
-static int numLimbs(const int* pLen)
-{
-  int nbrLimbs = *pLen;
-  if (nbrLimbs < 0)
-  {
-    nbrLimbs = -nbrLimbs;
-  }
-  return nbrLimbs;
-}
-
 static void getCurrentStackValue(BigInteger* pValueRe, BigInteger *pValueIm)
 {
   assert(stackIndex >= 0);
-  const int* ptrStackValue = &comprStackValues[comprStackOffset[2*stackIndex]];
-  NumberLength = numLimbs(ptrStackValue);
-  IntArray2BigInteger(ptrStackValue, pValueRe);
-  ptrStackValue = &comprStackValues[comprStackOffset[(2 * stackIndex) + 1]];
-  NumberLength = numLimbs(ptrStackValue);
-  IntArray2BigInteger(ptrStackValue, pValueIm);
+  getBigIntegerFromLinked(exprStack[2 * stackIndex], pValueRe);
+  getBigIntegerFromLinked(exprStack[(2 * stackIndex) + 1], pValueIm);
+  deleteLinkedBigInteger(exprStack[2 * stackIndex]);
+  exprStack[2 * stackIndex] = NULL;
+  deleteLinkedBigInteger(exprStack[(2 * stackIndex) + 1]);
+  exprStack[(2 * stackIndex) + 1] = NULL;
 }
 
 static enum eExprErr setStackValue(const BigInteger* pValueRe, const BigInteger *pValueIm)
 {
   assert(stackIndex >= 0);
-  int currentOffset = comprStackOffset[2 * stackIndex];
-  if (currentOffset >= (COMPR_STACK_SIZE - ((int)sizeof(BigInteger) / (int)sizeof(limb))))
-  {
-    return EXPR_OUT_OF_MEMORY;
-  }
-  NumberLength = pValueRe->nbrLimbs;
-  BigInteger2IntArray(&comprStackValues[currentOffset], pValueRe);
-  currentOffset += pValueRe->nbrLimbs + 1;
-  comprStackOffset[(2 * stackIndex) + 1] = currentOffset;
-  NumberLength = pValueIm->nbrLimbs;
-  BigInteger2IntArray(&comprStackValues[currentOffset], pValueIm);
-  currentOffset += pValueIm->nbrLimbs + 1;
-  comprStackOffset[(2 * stackIndex) + 2] = currentOffset;
+  setLinkedBigInteger(&exprStack[2 * stackIndex], pValueRe);
+  setLinkedBigInteger(&exprStack[(2 * stackIndex) + 1], pValueIm);
   return EXPR_OK;
 }
 
@@ -159,12 +138,10 @@ enum eExprErr ComputeGaussianExpression(const char *expr, BigInteger *Expression
     return retcode;
   }
   stackIndex = -1;
-  comprStackOffset[0] = 0;
+  exprStack[0] = 0;
   while (*ptrRPNbuffer != '\0')
   {
     char c = *ptrRPNbuffer;
-    int currentOffset;
-    int nbrLenBytes;
     int len;
     int nbrParameters;
     switch (c)
@@ -172,36 +149,19 @@ enum eExprErr ComputeGaussianExpression(const char *expr, BigInteger *Expression
     case TOKEN_NUMBER:
       ptrRPNbuffer++;           // Skip token.
       stackIndex++;
-      // Move number to compressed stack.
-      currentOffset = comprStackOffset[2 * stackIndex];
-      if (currentOffset >= (COMPR_STACK_SIZE - ((int)sizeof(BigInteger) / (int)sizeof(limb))))
-      {
-        return EXPR_OUT_OF_MEMORY;
-      }
+      // Move number to stack.
       len = ((int)(unsigned char)*ptrRPNbuffer * 256) + (int)(unsigned char)*(ptrRPNbuffer + 1);
-      comprStackValues[currentOffset] = len;
       ptrRPNbuffer += 2;   // Skip length.
-      nbrLenBytes = len * (int)sizeof(limb);
-      (void)memcpy(&comprStackValues[currentOffset + 1], ptrRPNbuffer, nbrLenBytes);
-      ptrRPNbuffer += nbrLenBytes;
-      currentOffset += 1 + len;
-      comprStackOffset[(2 * stackIndex) + 1] = currentOffset;
-      comprStackValues[currentOffset] = 1;      // Imaginary part is zero.
-      comprStackValues[currentOffset + 1] = 0;
-      comprStackOffset[(2 * stackIndex) + 2] = currentOffset + 2;
+      setLinkedChars(&exprStack[2 * stackIndex], len, ptrRPNbuffer);  // Real part.
+      ptrRPNbuffer += len * sizeof(limb);
+      intToLinkedBigInt(&exprStack[(2 * stackIndex) + 1], 0);    // Imaginary part is zero.
       break;
 
     case TOKEN_VAR:    // Push number i.
       ptrRPNbuffer++;                             // Skip token.
       stackIndex++;
-      currentOffset = comprStackOffset[2 * stackIndex];
-      comprStackValues[currentOffset] = 1;      // Real part is zero.
-      comprStackValues[currentOffset + 1] = 0;
-      currentOffset += 2;
-      comprStackOffset[(2 * stackIndex) + 1] = currentOffset;
-      comprStackValues[currentOffset] = 1;      // Imaginary part is one.
-      comprStackValues[currentOffset + 1] = 1;
-      comprStackOffset[(2 * stackIndex) + 2] = currentOffset + 2;
+      intToLinkedBigInt(&exprStack[2 * stackIndex], 0);      // Real part is zero.
+      intToLinkedBigInt(&exprStack[(2 * stackIndex) + 1], 1);  // Imaginary part is one.
       break;
 
     case TOKEN_ANS:    // Get last answer.
@@ -565,7 +525,7 @@ static enum eExprErr isPrime(void)
     BigIntAdd(&common.gaussian.curStack2Re, &common.gaussian.curStack2Im, &common.gaussian.curStack2Re);
   }
 #ifdef FACTORIZATION_APP
-  if (BpswPrimalityTest(&common.gaussian.curStack2Re, NULL) == 0)
+  if (BpswPrimalityTest(&common.gaussian.curStack2Re, NULL, NULL) == 0)
 #else
   if (BpswPrimalityTest(&common.gaussian.curStack2Re) == 0)
 #endif

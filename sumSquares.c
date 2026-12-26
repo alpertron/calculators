@@ -27,6 +27,7 @@
 #include "output.h"
 #include "commonstruc.h"
 #include "copyStr.h"
+#include "linkedbignbr.h"
 
 extern BigInteger tofactor;
 static BigInteger Quad1;
@@ -96,14 +97,14 @@ static bool isSumOfThreeSquares(const struct sFactors* pstFactors, BigInteger* p
       continue;
     }
     // Prime factor multiplicity is odd.
-    if ((*pstFactor->ptrFactor == 1) && (*(pstFactor->ptrFactor + 1) == 2))
+    if (linkedBigIntIsIntValue(pstFactor->ptrFactor, 2))
     {       // Number is power of 2 but not of 4.
       evenExponentOf2 = false;   // We will determine later if we will use 3 or 4 squares.
     }
     else
     {
       allExponentsEven = false;  // Do not consider the factor 2 on exponent odd.
-      if ((*(pstFactor->ptrFactor + 1) % 4) == 1)
+      if ((pstFactor->ptrFactor->node[2] % 4) == 1)
       {     // Prime has the form 4k+1, so the candidate can be expressed as sum
             // of two squares.
         return false;
@@ -588,13 +589,13 @@ void ComputeFourSquares(const struct sFactors* pstFactors)
     return;
   }
   pstFactor = pstFactors + 1;      // Point to first factor in array of factors.
-  if ((pstFactors->multiplicity == 1) && (*pstFactor->ptrFactor == 1))
+  if (pstFactors->multiplicity == 1)
   {
-    if (*(pstFactor->ptrFactor + 1) == 1)
+    if (linkedBigIntIsOne(pstFactor->ptrFactor))
     {                              // Number to factor is 1.
       return;
     }
-    if (*(pstFactor->ptrFactor + 1) == 0)
+    if (linkedBigIntIsZero(pstFactor->ptrFactor))
     {                              // Number to factor is 0.
       intToBigInteger(&Quad1, 0);  // 0 = 0^2 + 0^2 + 0^2 + 0^2
       return;
@@ -603,8 +604,7 @@ void ComputeFourSquares(const struct sFactors* pstFactors)
   intToBigInteger(&common.k.sumSquares.productOtherDivisors, 1);
   for (indexPrimes = 0; indexPrimes < pstFactors->multiplicity; indexPrimes++)
   {
-    NumberLength = *pstFactor->ptrFactor;
-    IntArray2BigInteger(pstFactor->ptrFactor, &valueP);
+    getBigIntegerFromLinked(pstFactor->ptrFactor, &valueP);
     if ((valueP.nbrLimbs == 1) && (valueP.limbs[0].x == 2))
     {
       intToBigInteger(&Mult1, 1);  // 2 = 1^2 + 1^2 + 0^2 + 0^2
@@ -620,8 +620,8 @@ void ComputeFourSquares(const struct sFactors* pstFactors)
     }
     else
     { /* Prime not 2 */
-      int lenBytes = NumberLength * (int)sizeof(limb);
       NumberLength = valueP.nbrLimbs;
+      int lenBytes = NumberLength * (int)sizeof(limb);
       (void)memcpy(&TestNbr, valueP.limbs, lenBytes);
       TestNbr[NumberLength].x = 0;
       valueP.limbs[NumberLength].x = 0;
@@ -668,8 +668,7 @@ void ComputeFourSquares(const struct sFactors* pstFactors)
   pstFactor = pstFactors + 1;      // Point to first factor in array of factors.
   for (indexPrimes = pstFactors->multiplicity - 1; indexPrimes >= 0; indexPrimes--)
   {
-    NumberLength = *pstFactor->ptrFactor;
-    IntArray2BigInteger(pstFactor->ptrFactor, &valueP);
+    getBigIntegerFromLinked(pstFactor->ptrFactor, &valueP);
     (void)BigIntPowerIntExp(&valueP, pstFactor->multiplicity / 2, &Tmp1);
     (void)BigIntMultiply(&Quad1, &Tmp1, &Quad1);
     (void)BigIntMultiply(&Quad2, &Tmp1, &Quad2);
@@ -1019,8 +1018,7 @@ void showSumTwoSquares(void)
           pstFactors->multiplicity)
         {  // Multiply by square of divisor of the form 4k+1.
           common.k.sumSquares.currentExp[exponentNbr] += 2;
-          NumberLength = *pstFactors->ptrFactor;
-          IntArray2BigInteger(pstFactors->ptrFactor, &Tmp);
+          getBigIntegerFromLinked(pstFactors->ptrFactor, &Tmp);
           (void)BigIntMultiply(&common.k.sumSquares.productOtherDivisors, &Tmp,
             &common.k.sumSquares.productOtherDivisors);
           initializeSumOfTwoSquares();
@@ -1032,8 +1030,7 @@ void showSumTwoSquares(void)
         if (common.k.sumSquares.currentExp[exponentNbr] > 1)
         {    // Divide by square of divisor of the form 4k+1.
           common.k.sumSquares.currentExp[exponentNbr] -= 2;
-          NumberLength = *pstFactors->ptrFactor;
-          IntArray2BigInteger(pstFactors->ptrFactor, &Tmp);
+          getBigIntegerFromLinked(pstFactors->ptrFactor, &Tmp);
           (void)BigIntDivide(&common.k.sumSquares.productOtherDivisors, &Tmp,
             &common.k.sumSquares.productOtherDivisors);
           initializeSumOfTwoSquares();

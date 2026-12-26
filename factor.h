@@ -46,12 +46,14 @@ enum eEcmResult
 
 struct sFactors
 {
-  int *ptrFactor;
+  struct linkedBigInt *ptrFactor;
   int multiplicity;
   int upperBound;
   int type;
+  limb* ptrFermatResidue;
 };
-extern int StepECM;
+
+extern enum eProgressStep progressStep;
 
 extern int64_t primeModMult;
 extern int64_t SIQSModMult;
@@ -78,14 +80,12 @@ extern char tofactorDecNoSpaces[MAX_LEN*12];
 extern bool prettyprint;
 extern bool cunningham;
 extern bool hexadecimal;
-extern struct sFactors stFactors[MAX_FACTORS];
-void factor(const BigInteger *toFactor, const int *number, int *factors, struct sFactors *pstFactors);
+void factor(const BigInteger *toFactor, const int *number, struct sFactors *pstFactors);
 void factorExt(const BigInteger* toFactor, const int* number,
-  int* factors, struct sFactors* pstFactors, char* pcKnownFactors);
+  struct sFactors* pstFactors, char* pcKnownFactors);
 void FactoringSIQS(const limb *pNbrToFactor, limb *pFactor);
 extern int nbrToFactor[MAX_LEN];
 extern struct sFactors astFactorsMod[MAX_FACTORS];
-extern int factorsMod[20000];
 void SendFactorizationToOutput(const struct sFactors *pstFactors, char **pptrOutput,
   bool doFactorization, bool onlyFactor);
 void Totient(BigInteger *result);
@@ -98,8 +98,9 @@ enum eEcmResult ecmCurve(int* pEC, int* pNextEC);
 #ifdef FACTORIZATION_APP
 char* ShowFactoredPart(const BigInteger* pNbr, const struct sFactors* pstFactors);
 void ShowLowerText(void);
-int BpswPrimalityTest(const BigInteger* pValue, const struct sFactors* pstFactors);
+int BpswPrimalityTest(const BigInteger* pValue, const struct sFactors* pstFactors,
+                      limb* fermatResidue);
 void batchEcmCallback(char** pptrOutput, int type);
-int gcdIsOne(const limb* value);
 #endif
+void initFactorsMod(void);
 #endif

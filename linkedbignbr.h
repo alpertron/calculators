@@ -28,16 +28,21 @@ struct linkedBigInt
   int node[LIMBS_PER_LINKED_NODE];
 };
 
-void initLinkedBigInt(void);
+bool initLinkedBigInt(void);
 void getBigIntegerFromLinked(const struct linkedBigInt* pstLinkedBigInt, BigInteger* pBigInt);
-void getLimbsFromLinked(const struct linkedBigInt* pstLinkedBigInt, limb* pLimbs);
 void setLinkedLimbs(struct linkedBigInt** ppstLinkedBigInt, const limb* pLimbs);
+void setLinkedChars(struct linkedBigInt** ppstLinkedBigInt, int nbrLimbs, const char* pChars);
 void setLinkedBigInteger(struct linkedBigInt** pstLinkedBigInt, const BigInteger* pBigInt);
 void deleteLinkedBigInteger(struct linkedBigInt* pstLinkedBigInt);
 bool linkedBigIntIsZero(const struct linkedBigInt* pstLinkedBigInt);
 bool linkedBigIntIsOne(const struct linkedBigInt* pstLinkedBigInt);
 bool linkedBigIntIsMinusOne(const struct linkedBigInt* pstLinkedBigInt);
+bool linkedBigIntIsIntValue(const struct linkedBigInt* pstLinkedBigInt, int value);
 void linkedBigIntChSign(struct linkedBigInt* pstLinkedBigInt);
 void intToLinkedBigInt(struct linkedBigInt** ppstLinkedBigInt, int value);
+int compareLinkedBigInts(const struct linkedBigInt* pstFirstLinkedBigInt,
+  const struct linkedBigInt* pstSecondLinkedBigInt);
+int compareLinkedBigToIntValue(const struct linkedBigInt* pstLinkedBigInt, int value);
+
 
 #endif

@@ -17,7 +17,7 @@
 // along with Alpertron Calculators.  If not, see <http://www.gnu.org/licenses/>.
 //
 #include "expression.h"
+#include "linkedbignbr.h"
 
-int comprStackValues[COMPR_STACK_SIZE];
-int comprStackOffset[PAREN_STACK_SIZE];
+struct linkedBigInt *exprStack[EXPR_STACK_SIZE];
 int stackIndex;

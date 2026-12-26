@@ -542,7 +542,7 @@ enum eExprErr ComputeBack(BigInteger* pArgument)
     {        // Loop that searches for previous probable prime.
       addbigint(pResult, -2);
 #ifdef FACTORIZATION_APP
-      rc = BpswPrimalityTest(pResult, NULL);  // Continue loop if not probable prime.
+      rc = BpswPrimalityTest(pResult, NULL, NULL);  // Continue loop if not probable prime.
 #else
       rc = BpswPrimalityTest(pResult);        // Continue loop if not probable prime.
 #endif
@@ -560,9 +560,9 @@ enum eExprErr ComputeBack(BigInteger* pArgument)
         {   // Number is not divisible by primes less than 1000.
           addbigint(pResult, ctr);
 #ifdef FACTORIZATION_APP
-          if (BpswPrimalityTest(pResult, NULL) == 0)  // End loop if probable prime.
+          if (BpswPrimalityTest(pResult, NULL, NULL) == 0)  // End loop if probable prime.
 #else
-          if (BpswPrimalityTest(pResult) == 0)        // End loop if probable prime.
+          if (BpswPrimalityTest(pResult) == 0)              // End loop if probable prime.
 #endif
           {
             return EXPR_OK;
@@ -605,7 +605,7 @@ enum eExprErr ComputeNext(BigInteger* pArgument)
     for (;;)
     {        // Loop that searches for next probable prime.
 #ifdef FACTORIZATION_APP
-      if (BpswPrimalityTest(pResult, NULL) == 0)  // Continue loop if not probable prime.
+      if (BpswPrimalityTest(pResult, NULL, NULL) == 0)  // Continue loop if not probable prime.
 #else
       if (BpswPrimalityTest(pResult) == 0)        // Continue loop if not probable prime.
 #endif
@@ -626,7 +626,7 @@ enum eExprErr ComputeNext(BigInteger* pArgument)
         {   // Number is not divisible by primes less than 1000.
           addbigint(pResult, ctr);
 #ifdef FACTORIZATION_APP
-          if (BpswPrimalityTest(pResult, NULL) == 0)  // End loop if probable prime.
+          if (BpswPrimalityTest(pResult, NULL, NULL) == 0)  // End loop if probable prime.
 #else
           if (BpswPrimalityTest(pResult) == 0)        // End loop if probable prime.
 #endif

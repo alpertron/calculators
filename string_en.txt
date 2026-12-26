@@ -154,6 +154,9 @@ LITERAL_OUTPUT_FACTORIZATION15 " (Unknown)"
 LITERAL_SHOW_ECM_STATUS1 "Step 1: $1d%"
 LITERAL_SHOW_ECM_STATUS2 "Step 2: $1d%"
 LITERAL_SHOW_ECM_STATUS3 "Progress: $1d%"
+LITERAL_SHOW_ECM_STATUS4 "Step 1: GCD"
+LITERAL_SHOW_ECM_STATUS5 "Step 2: GCD"
+LITERAL_SHOW_ECM_STATUS6 "Step 2: Init"
 LITERAL_PERFORM_TRIAL_DIV1 "Trial division by primes less than 100000."
 LITERAL_FACTOREXT1 "Testing whether the number is a perfect power plus or minus one or not."
 LITERAL_FACTOREXT2 "Testing whether the number is perfect power or not."
@@ -221,7 +224,7 @@ LITERAL_FACTOR_MODULAR_POLY "List of factors"
 
 output
 LITERAL_SHOW_EQ_NBRS "($1d) and ($2d)"
-LITERAL_COPYRIGHT "Written by Dario Alpern. Last updated on 25 November 2026."
+LITERAL_COPYRIGHT "Written by Dario Alpern. Last updated on 26 December 2026."
 
 pminus1
 LITERAL_PMINUS1_1 "p&minus;1 using bounds B1=$2d and B2=$3l"

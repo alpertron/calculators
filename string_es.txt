@@ -154,6 +154,9 @@ LITERAL_OUTPUT_FACTORIZATION15 " (Desconocido)"
 LITERAL_SHOW_ECM_STATUS1 "Paso 1: $1d%"
 LITERAL_SHOW_ECM_STATUS2 "Paso 2: $1d%"
 LITERAL_SHOW_ECM_STATUS3 "Progreso: $1d%"
+LITERAL_SHOW_ECM_STATUS4 "Paso 1: MCD"
+LITERAL_SHOW_ECM_STATUS5 "Paso 2: MCD"
+LITERAL_SHOW_ECM_STATUS6 "Paso 2: Inicio"
 LITERAL_PERFORM_TRIAL_DIV1 "División por primos menores que 100000."
 LITERAL_FACTOREXT1 "Verificando si el número es una potencia perfecta más o menos 1."
 LITERAL_FACTOREXT2 "Verificando si el número es potencia perfecta."
@@ -221,7 +224,7 @@ LITERAL_FACTOR_MODULAR_POLY "Lista de factores"
 
 output
 LITERAL_SHOW_EQ_NBRS "($1d) y ($2d)"
-LITERAL_COPYRIGHT "Hecho por Darío Alpern. Actualizado el 25 de noviembre de 2026."
+LITERAL_COPYRIGHT "Hecho por Darío Alpern. Actualizado el 26 de diciembre de 2026."
 
 pminus1
 LITERAL_PMINUS1_1 "p&minus;1 usando límites B1=$2d y B2=$3l"

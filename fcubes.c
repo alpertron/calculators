@@ -27,6 +27,7 @@
 #include "copyStr.h"
 #include "output.h"
 #include "commonstruc.h"
+#include "linkedbignbr.h"
 
 #ifndef __ANDROID__
 union uCommon common;
@@ -440,6 +441,7 @@ static int fcubes(char **pptrOutput, const BigInteger *pArgument)
 void fcubesText(char *input, int grpLen)
 {
   char *ptrOutput;
+  initLinkedBigInt();
   if (valuesProcessed == 0)
   {
     common.misc.groupLength = grpLen;

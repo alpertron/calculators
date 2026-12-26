@@ -8,16 +8,16 @@
     <DebuggerFlavor>WindowsLocalDebugger</DebuggerFlavor>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
-    <LocalDebuggerCommandArguments>1 2 2 0 0 -89 0</LocalDebuggerCommandArguments>
+    <LocalDebuggerCommandArguments>0 27 82 "2^256"</LocalDebuggerCommandArguments>
     <DebuggerFlavor>WindowsLocalDebugger</DebuggerFlavor>
-    <LocalDebuggerCommandArgumentsHistory>34 37 43|34 40 43|34 17 43|1 2 2 0 0 -89|1 2 2 0 0 -89 0|</LocalDebuggerCommandArgumentsHistory>
+    <LocalDebuggerCommandArgumentsHistory>34 1632173972 10779215329|"221313+sumdigits(23,10)+numdigits(232,10)+revdigits(765,10)+gcd(8,6)+minfact(143)+totient(226)+jacobi(3,7)+modpow(3,8,29)"|0 27 82 115792089237316195423570985008687907853269984665640564039457584007913129639936|1 2 3 7|0 27 82 "2^256"|</LocalDebuggerCommandArgumentsHistory>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
-    <LocalDebuggerCommandArguments>5**(5*23)-1</LocalDebuggerCommandArguments>
+    <LocalDebuggerCommandArguments>"(10^17822 / 548963853852)"</LocalDebuggerCommandArguments>
     <DebuggerFlavor>WindowsLocalDebugger</DebuggerFlavor>
     <LocalDebuggerCommand>$(TargetPath)</LocalDebuggerCommand>
     <LocalDebuggerWorkingDirectory>$(ProjectDir)\x64\release</LocalDebuggerWorkingDirectory>
-    <LocalDebuggerCommandArgumentsHistory>0 "x**720-1" 0 0|10**700+2|10**59+213|0 "x^720-1" 0 2|5**(5*23)-1|</LocalDebuggerCommandArgumentsHistory>
+    <LocalDebuggerCommandArgumentsHistory>0 "x^720-1" 0|0 "x^720-1" 0 0|n(10^12)*n(10^14)|(10^17822 / 548963853852)|"(10^17822 / 548963853852)"|</LocalDebuggerCommandArgumentsHistory>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
     <LocalDebuggerCommandArguments>"GCD(60+50i, 19+22i)" 0</LocalDebuggerCommandArguments>

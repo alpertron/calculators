@@ -177,7 +177,7 @@ void polyFactText(const char *modText, const char *polyText, int groupLength)
   {
     expon = PowerCheck(&powerMod, &primeMod);
 #if FACTORIZATION_APP
-    if (BpswPrimalityTest(&primeMod, NULL) != 0)
+    if (BpswPrimalityTest(&primeMod, NULL, NULL) != 0)
 #else
     if (BpswPrimalityTest(&primeMod) != 0)
 #endif

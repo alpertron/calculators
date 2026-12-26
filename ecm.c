@@ -358,7 +358,7 @@ void duplicate(limb* dupl_x, limb* dupl_z, const limb* P_x, const limb* P_z)
   modmult(w, u, dupl_z);                               // z2 = (w*u)
 }
 
-int gcdIsOne(const limb* value)
+static int gcdIsOne(const limb* value)
 {
   UncompressLimbsBigInteger(value, &common.ecm.Temp1);
   UncompressLimbsBigInteger(TestNbr, &common.ecm.Temp2);
@@ -372,7 +372,19 @@ int gcdIsOne(const limb* value)
   {
     return 0;
   }
+  // Tell to user that GCD is being computed.
+  enum eProgressStep oldProgressStep = progressStep;
+  if (progressStep == ECM_STEP1_BODY)
+  {
+    progressStep = ECM_STEP1_GCD;
+  }
+  else
+  {
+    progressStep = ECM_STEP2_GCD;
+  }
   BigIntGcd(&common.ecm.Temp1, &common.ecm.Temp2, &common.ecm.Temp3);
+  // Tell to user that GCD has been finished.
+  progressStep = oldProgressStep;
   CompressLimbsBigInteger(factorFound, &common.ecm.Temp3);
   if ((common.ecm.Temp3.nbrLimbs == 1) && (common.ecm.Temp3.limbs[0].x < 2))
   {
@@ -449,7 +461,7 @@ static enum eEcmResult ecmStep1(void)
   (void)memcpy(common.ecm.Xbak, common.ecm.X, bufSize);
   (void)memcpy(common.ecm.Zbak, common.ecm.Z, bufSize);
   (void)memcpy(common.ecm.GcdAccumulated, MontgomeryMultR1, bufSize);
-  StepECM = 1;
+  progressStep = ECM_STEP1_BODY;
   for (int pass = 0; pass < 2; pass++)
   {
     /* For powers of 2 and 3 */
@@ -589,9 +601,10 @@ static enum eEcmResult ecmStep2(void)
   int coprimeIndex = 0;
   int index = 0;
   int indexFirstPrime;
-  StepECM = 2;
-  if (GROUP_SIZE * NumberLength > SHORT_GROUP_SIZE * MAX_LEN)
-  {  // Numbers are big. Use short group.
+  progressStep = ECM_STEP2_INIT;
+  if ((GROUP_SIZE * NumberLength > SHORT_GROUP_SIZE * MAX_LEN) ||
+    (boundStep1 < 50000))
+  {  // Numbers are big or step 2 is small. Use short group.
     groupSize = SHORT_GROUP_SIZE;
     sieveSize = SHORT_SIEVE_SIZE;
     halfSieveSize = SHORT_SIEVE_SIZE / 2;
@@ -624,6 +637,7 @@ static enum eEcmResult ecmStep2(void)
   memcpy(&common.ecm.isCoprime210_2310[halfSieveSize], common.ecm.isCoprime210_2310, halfSieveSize);
   for (int pass = 0; pass < 2; pass++)
   {
+    progressStep = ECM_STEP2_INIT;
     limb* ptrRoot = common.ecm.root;
     int firstIndexM;
     (void)memcpy(common.ecm.Xbak, common.ecm.X, NumberSizeBytes);  // (X:Z) -> Q (output
@@ -669,6 +683,7 @@ static enum eEcmResult ecmStep2(void)
 #ifdef __EMSCRIPTEN__
     longPrime = 1;
 #endif
+    progressStep = ECM_STEP2_BODY;
     for (indexM = 0; indexM <= maxIndexM; indexM++)
     {
       if (indexM >= firstIndexM)

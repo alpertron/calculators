@@ -29,6 +29,7 @@
 #include "commonstruc.h"
 #include "fromBlockly.h"
 #include "copyStr.h"
+#include "linkedbignbr.h"
 
 #ifdef FACTORIZATION_APP
 #ifdef __EMSCRIPTEN__
@@ -103,12 +104,12 @@ void batchEcmCallback(char **pptrOutput, int type)
   }
   if (doFactorization)
   {      // User pressed the "Factor" button.
-    factorExt(&tofactor, nbrToFactor, factorsMod, astFactorsMod, knownFactors);
+    factorExt(&tofactor, nbrToFactor, astFactorsMod, knownFactors);
     knownFactors = NULL;
   }
   else if (doShowPrime)
   {      // User pressed the "Is prime?" button.
-    if (BpswPrimalityTest(&tofactor, NULL) == 0)
+    if (BpswPrimalityTest(&tofactor, NULL, NULL) == 0)
     {    // Argument is a probable prime.         
       formatString(pptrOutput, LITERAL_ECM_BATCH_CBACK1, &tofactor);  // $1b is prime
     }
@@ -193,8 +194,7 @@ static void GetNumberOfDivisors(char **pptrOutput)
   pstFactor = &astFactorsMod[1];
   for (int factorNumber = 1; factorNumber <= astFactorsMod[0].multiplicity; factorNumber++)
   {
-    const int *ptrFactor = pstFactor->ptrFactor;
-    if ((*ptrFactor == 1) && (*(ptrFactor + 1) < 2))
+    if (linkedBigIntIsOne(pstFactor->ptrFactor))
     {                        // Factor is 1.
       break;
     }
@@ -235,8 +235,7 @@ static void GetMobius(char **pptrOutput)
   const struct sFactors *pstFactor;
   int mobius = 1;
   pstFactor = &astFactorsMod[1];
-  if ((astFactorsMod[0].multiplicity > 1) || (*pstFactor->ptrFactor != 1) ||
-    (*(pstFactor->ptrFactor + 1) != 1))
+  if ((astFactorsMod[0].multiplicity > 1) || !linkedBigIntIsOne(pstFactor->ptrFactor))
   {                                // Number to factor is not 1.
     for (int factorNumber = 1; factorNumber <= astFactorsMod[0].multiplicity; factorNumber++)
     {
@@ -261,6 +260,11 @@ void ecmFrontText(char *tofactorText, bool performFactorization, char *factors)
 {
   char *ptrOutput;
   bool isBatch;
+  if (initLinkedBigInt())
+  {
+    initFactorsMod();
+  }
+  valuesProcessed = 0;
   knownFactors = factors;
   if (valuesProcessed == 0)
   {
@@ -273,6 +277,9 @@ void ecmFrontText(char *tofactorText, bool performFactorization, char *factors)
     databack(doFactorization? "M": "N");    // Use polynomial factorization calculator.
 #endif
   }
+#ifdef ___EMSCRIPTEN__
+  lModularMult = 0;
+#endif
   enum eExprErr rc = BatchProcessing(tofactorText, &tofactor, &ptrOutput,
        &isBatch, batchEcmCallback);
   if (rc == EXPR_VAR_IN_EXPRESSION)
@@ -299,7 +306,8 @@ void ecmFrontText(char *tofactorText, bool performFactorization, char *factors)
         GetMobius(&ptrOutput);
       }
 #ifdef __EMSCRIPTEN__
-      StepECM = 3;   // Show progress (in percentage) of sum of squares.
+      // Show progress (in percentage) of sum of squares.
+      progressStep = SHOW_PROGRESS;
       ptrText = ShowFactoredPart(&tofactor, astFactorsMod);
       beginLine(&ptrText);
       formatString(&ptrText, "<p>$1s</p>", LITERAL_ECMFRONT1);
@@ -310,7 +318,7 @@ void ecmFrontText(char *tofactorText, bool performFactorization, char *factors)
       ShowFourSquares(&ptrOutput);
 #ifdef __EMSCRIPTEN__
       sumSquaresModMult = lModularMult - sumSquaresModMult;
-      StepECM = 0;   // Do not show progress.
+      progressStep = NO_PROGRESS;   // Do not show progress.
 #endif
     }
 #ifdef __EMSCRIPTEN__
@@ -537,8 +545,7 @@ void showDivisors(void)
         {
           common.k.divisors.currentExp[exponentNbr]++;
           nbrDivisorsCurrDivisor++;
-          NumberLength = *pstFactors->ptrFactor;
-          IntArray2BigInteger(pstFactors->ptrFactor, &Tmp);
+          getBigIntegerFromLinked(pstFactors->ptrFactor, &Tmp);
           (void)BigIntMultiply(&common.k.divisors.divisor, &Tmp,
             &common.k.divisors.divisor);
           NumberLength = common.k.divisors.divisor.nbrLimbs;
@@ -556,8 +563,7 @@ void showDivisors(void)
         {
           common.k.divisors.currentExp[exponentNbr]--;
           nbrDivisorsCurrDivisor--;
-          NumberLength = *pstFactors->ptrFactor;
-          IntArray2BigInteger(pstFactors->ptrFactor, &Tmp);
+          getBigIntegerFromLinked(pstFactors->ptrFactor, &Tmp);
           (void)BigIntDivide(&common.k.divisors.divisor, &Tmp,
             &common.k.divisors.divisor);
           NumberLength = common.k.divisors.divisor.nbrLimbs;
@@ -653,7 +659,6 @@ EXTERNALIZE void doWork(void)
 #endif
     return;
   }
-  valuesProcessed = 0;
   groupLen = 0;
   while (*ptrData != ',')
   {

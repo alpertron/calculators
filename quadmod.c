@@ -26,6 +26,7 @@
 #include "quadmodLL.h"
 #include "output.h"
 #include "copyStr.h"
+#include "linkedbignbr.h"
 
 static BigInteger discriminant;
 static BigInteger sqrtDiscriminant;
@@ -230,6 +231,10 @@ void quadmodText(const char *quadrText, const char *linearText, const char *cons
   groupLen = groupLength;
   char *ptrBeginSol;
   enum eExprErr rc;
+  if (initLinkedBigInt())
+  {
+    initFactorsMod();
+  }
   ptrOutput = output;
   *ptrOutput = '2';  // Prefix for sending output to screen.
   ptrOutput++;

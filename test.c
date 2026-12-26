@@ -29,10 +29,13 @@
 #include "fromBlockly.h"
 #include "isprime.h"
 #ifndef DEBUG_CODE
-#define DEBUG_CODE 17
+#define DEBUG_CODE 16
 #endif
 #ifdef __EMSCRIPTEN__
 extern char inputString[];
+#endif
+#if (DEBUG_CODE == 4) || (DEBUG_CODE == 28) ||(DEBUG_CODE == 29) || (DEBUG_CODE == 30) || (DEBUG_CODE == 31)
+enum eProgressStep progressStep;
 #endif
 #if (DEBUG_CODE == 9) || (DEBUG_CODE == 17)
 extern bool teach;
@@ -59,7 +62,7 @@ int factor8[2002];
 int factors[50000];
 int quotientPoly[20];
 char results[300000];
-struct sFactors astFactors[1000];
+struct sFactors astFactors[5000];
 extern int number[MAX_LEN];
 extern int nbrLimbs;
 extern int groupLen;
@@ -75,7 +78,10 @@ BigInteger divisor;
 BigInteger quotient;
 int main(int argc, char* argv[])
 {
-  (void)argc;  // Parameter is not used. 
+  (void)argc;  // Parameter is not used.
+#if DEBUG_CODE != 28
+  groupSeparator = 0;  // Default separator is spaces.
+#endif
 #if DEBUG_CODE == 1
   fsquaresText(argv[1], 6);
   (void)printf("%s\n", output);

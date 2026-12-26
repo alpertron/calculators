@@ -25,6 +25,7 @@
 #include "factor.h"
 #include "exprfact.h"
 #include "showtime.h"
+#include "linkedbignbr.h"
 #ifdef USING_BLOCKLY
 #include "batch.h"
 #include "fromBlockly.h"
@@ -34,8 +35,7 @@ extern BigInteger tofactor;
 extern int nbrBlocklyOutputLines;
 extern bool doShowPrime;
 #endif
-
-#define DO_NOT_SHORT_CIRCUIT  (COMPR_STACK_SIZE + 100)  // Larger than stack size.
+#define DO_NOT_SHORT_CIRCUIT  (EXPR_STACK_SIZE + 100)  // Larger than stack size.
 
 bool teach = true;
 BigInteger LastAnswer;
@@ -106,8 +106,7 @@ const struct sFuncOperExpr stFuncOperIntExpr[] =
   {NULL, 0, 0},
 };
 
-extern int comprStackValues[COMPR_STACK_SIZE];
-extern int comprStackOffset[PAREN_STACK_SIZE];
+extern struct linkedBigInt *exprStack[EXPR_STACK_SIZE];
 extern int stackIndex;
 extern limb MontgomeryR1[MAX_LEN];
 char output[3000000];
@@ -139,42 +138,25 @@ static BigInteger curStack;
 static BigInteger curStack2;
 static BigInteger curStack3;
 
-static int numLimbs(const int* pLen)
-{
-  int nbrLimbs = *pLen;
-  if (nbrLimbs < 0)
-  {
-    nbrLimbs = -nbrLimbs;
-  }
-  return nbrLimbs;
-}
-
 static enum eExprErr getCurrentStackValue(BigInteger* pValue)
 {
-  if ((stackIndex < 0) || (stackIndex >= PAREN_STACK_SIZE))
+  if ((stackIndex < 0) || (stackIndex >= EXPR_STACK_SIZE))
   {
     return EXPR_CANNOT_PARSE_EXPRESSION;
   }
-  const int* ptrStackValue = &comprStackValues[comprStackOffset[stackIndex]];
-  NumberLength = numLimbs(ptrStackValue);
-  IntArray2BigInteger(ptrStackValue, pValue);
+  getBigIntegerFromLinked(exprStack[stackIndex], pValue);
+  deleteLinkedBigInteger(exprStack[stackIndex]);
+  exprStack[stackIndex] = NULL;
   return EXPR_OK;
 }
 
 static enum eExprErr setStackValue(const BigInteger* pValue)
 {
-  if ((stackIndex < 0) || (stackIndex >= PAREN_STACK_SIZE))
+  if ((stackIndex < 0) || (stackIndex >= EXPR_STACK_SIZE))
   {
     return EXPR_CANNOT_PARSE_EXPRESSION;
   }
-  int currentOffset = comprStackOffset[stackIndex];
-  if (currentOffset >= (COMPR_STACK_SIZE - (int)sizeof(BigInteger) / (int)sizeof(limb)))
-  {
-    return EXPR_OUT_OF_MEMORY;
-  }
-  NumberLength = pValue->nbrLimbs;
-  BigInteger2IntArray(&comprStackValues[currentOffset], pValue);
-  comprStackOffset[stackIndex + 1] = currentOffset + pValue->nbrLimbs + 1;
+  setLinkedBigInteger(&exprStack[stackIndex], pValue);
   return EXPR_OK;
 }
 
@@ -187,7 +169,12 @@ static enum eExprErr PerformGCDorLCM(char token, int stackIndexThreshold,
   }
   if (stackIndexThreshold < stackIndex)
   {     // Delete from operand stack when binary AND/OR short-circuited.
-    stackIndex -= nbrParameters - 1;
+    for (int parmNbr = 1; parmNbr < nbrParameters; parmNbr++)
+    {
+      stackIndex--;
+      deleteLinkedBigInteger(exprStack[stackIndex]);
+      exprStack[stackIndex] = NULL;
+    }
     return EXPR_OK;
   }
   if (getCurrentStackValue(&curStack) != EXPR_OK)
@@ -242,7 +229,12 @@ static enum eExprErr getParms(int nbrParms, int stackIndexThreshold)
   }
   if (stackIndexThreshold < stackIndex)
   {     // Part of second operand of binary AND/OR short-circuited.
-    stackIndex -= nbrParms - 1;
+    for (int parmNbr = 1; parmNbr < nbrParms; parmNbr++)
+    {
+      stackIndex--;
+      deleteLinkedBigInteger(exprStack[stackIndex]);
+      exprStack[stackIndex] = NULL;
+    }
     return EXPR_SHORT_CIRCUIT;
   }
   if (nbrParms == 3)
@@ -340,11 +332,10 @@ enum eExprErr ComputeExpression(const char *ptrStartRPN, BigInteger *ExpressionR
     }
   }
   stackIndex = -1;
-  comprStackOffset[0] = 0;
+  exprStack[0] = 0;
   while (*ptrRPNbuffer != '\0')
   {
     char c = *ptrRPNbuffer;
-    int currentOffset;
     int nbrLenBytes;
     int jacobi;
     int Exponent;
@@ -367,17 +358,9 @@ enum eExprErr ComputeExpression(const char *ptrStartRPN, BigInteger *ExpressionR
       {
         return EXPR_CANNOT_PARSE_EXPRESSION;
       }
-      currentOffset = comprStackOffset[stackIndex];
-      if (currentOffset >= (COMPR_STACK_SIZE -
-        ((int)sizeof(BigInteger) / (int)sizeof(limb))))
-      {
-        return EXPR_OUT_OF_MEMORY;
-      }
-      comprStackValues[currentOffset] = len;
       ptrRPNbuffer += 2;   // Skip length.
-      (void)memcpy(&comprStackValues[currentOffset + 1], ptrRPNbuffer, nbrLenBytes);
+      setLinkedChars(&exprStack[stackIndex], len, ptrRPNbuffer);  // Push value.
       ptrRPNbuffer += nbrLenBytes;
-      comprStackOffset[stackIndex + 1] = currentOffset + 1 + len;
       break;
 
     case TOKEN_VAR:
@@ -807,7 +790,7 @@ enum eExprErr ComputeExpression(const char *ptrStartRPN, BigInteger *ExpressionR
         return retcode;
       }
 #ifdef FACTORIZATION_APP
-      if (BpswPrimalityTest(&curStack, NULL) == 0)
+      if (BpswPrimalityTest(&curStack, NULL, NULL) == 0)
 #else
       if (BpswPrimalityTest(&curStack) == 0)
 #endif
@@ -1512,7 +1495,7 @@ static void PerformFactorization(const BigInteger* numToFactor)
   {
     Bin2Dec(&ptrFactorDec, numToFactor->limbs, numToFactor->nbrLimbs, groupLen);
   }
-  factor(numToFactor, nbrToFactor, factorsMod, astFactorsMod);
+  factor(numToFactor, nbrToFactor, astFactorsMod);
 }
 
 static enum eExprErr ComputeTotient(void)
@@ -1602,8 +1585,7 @@ static enum eExprErr ComputeConcatFact(void)
     {
       pstFactor = &astFactorsMod[factorNumber];
     }
-    NumberLength = *(pstFactor->ptrFactor);
-    IntArray2BigInteger(pstFactor->ptrFactor, &factorValue);
+    getBigIntegerFromLinked(pstFactor->ptrFactor, &factorValue);
     ctr = (repeated ? pstFactor->multiplicity : 1);
     for (; ctr > 0; ctr--)
     {
@@ -1679,18 +1661,6 @@ static enum eExprErr ComputeNumDigits(void)
 
 static enum eExprErr ComputeRevDigits(void)
 {
-  // Get first argument.
-  if (getCurrentStackValue(&curStack) != EXPR_OK)
-  {
-    return EXPR_CANNOT_PARSE_EXPRESSION;
-  }
-  stackIndex++;
-  // Get second argument.
-  if (getCurrentStackValue(&curStack2) != EXPR_OK)
-  {
-    return EXPR_CANNOT_PARSE_EXPRESSION;
-  }
-  stackIndex--;
   static BigInteger argum;
   static BigInteger Temp;
   BigInteger *result = &curStack;

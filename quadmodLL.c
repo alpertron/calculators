@@ -24,6 +24,7 @@
 #include "factor.h"
 #include "quadmodLL.h"
 #include "commonstruc.h"
+#include "linkedbignbr.h"
 
 static BigInteger Quadr;
 static BigInteger Linear;
@@ -64,7 +65,7 @@ static void PerformChineseRemainderTheorem(void)
   int T1;
   int expon;
   nbrFactors = astFactorsMod[0].multiplicity;
-  int NumberLengthBytes = NumberLength * (int)sizeof(limb);
+  int NumberLengthBytes;
   for (int index = 0; index < nbrFactors; index++)
   {
     intToBigInteger(&common.quad.chineseAux[index], 0);
@@ -83,7 +84,7 @@ static void PerformChineseRemainderTheorem(void)
     }
     CopyBigInt(&currentSolution, &common.quad.chineseAux[0]);
     pstFactor = &astFactorsMod[1];
-    IntArray2BigInteger(pstFactor->ptrFactor, &prime);
+    getBigIntegerFromLinked(pstFactor->ptrFactor, &prime);
     (void)BigIntPowerIntExp(&prime, pstFactor->multiplicity, &Mult);
     for (T1 = 1; T1 < nbrFactors; T1++)
     {
@@ -104,14 +105,13 @@ static void PerformChineseRemainderTheorem(void)
       {
         BigIntAdd(&Aux0, &common.quad.Solution1[T1], &Aux0);
       }
-      NumberLength = *pstFactor->ptrFactor;
-      IntArray2BigInteger(pstFactor->ptrFactor, &prime);
+      getBigIntegerFromLinked(pstFactor->ptrFactor, &prime);
       (void)BigIntPowerIntExp(&prime, pstFactor->multiplicity, &K1);
       CopyBigInt(&prime, &K1);
       for (int E = 0; E < T1; E++)
       {
         BigIntSubt(&Aux0, &common.quad.chineseAux[E], &Q);   // Q <- Aux[T1] - Aux[E]
-        IntArray2BigInteger(astFactorsMod[E + 1].ptrFactor, &bigBase);
+        getBigIntegerFromLinked(astFactorsMod[E + 1].ptrFactor, &bigBase);
         (void)BigIntPowerIntExp(&bigBase, astFactorsMod[E + 1].multiplicity, &L);
         NumberLength = prime.nbrLimbs;
         NumberLengthBytes = NumberLength * (int)sizeof(limb);
@@ -142,7 +142,7 @@ static void PerformChineseRemainderTheorem(void)
     }
     for (T1 = nbrFactors - 1; T1 >= 0; T1--)
     {
-      IntArray2BigInteger(astFactorsMod[T1 + 1].ptrFactor, &bigBase);
+      getBigIntegerFromLinked(astFactorsMod[T1 + 1].ptrFactor, &bigBase);
       (void)BigIntPowerIntExp(&bigBase, astFactorsMod[T1 + 1].multiplicity, &prime);
       BigIntSubt(&common.quad.Solution1[T1], &common.quad.Solution2[T1], &K1);
       if ((K1.nbrLimbs == 1) && (K1.limbs[0].x == 0))
@@ -186,7 +186,6 @@ static void SolveModularLinearEquation(BigInteger *pValA, const BigInteger *pVal
   int NumberLengthBytes;
   int powerOf2;
   int solutionNbr = 0;
-  int* ptrFactorsMod = factorsMod;
   struct sFactors* pstFactor = &astFactorsMod[1];
   BigInteger* ptrSolution1 = common.quad.Solution1;
   BigInteger* ptrSolution2 = common.quad.Solution2;
@@ -218,12 +217,9 @@ static void SolveModularLinearEquation(BigInteger *pValA, const BigInteger *pVal
       BigIntSubt(pValN, ptrSolution1, ptrSolution1);
     }
     CopyBigInt(ptrSolution2, ptrSolution1);
-    BigInteger2IntArray(ptrFactorsMod, pValN);
-    pstFactor->ptrFactor = ptrFactorsMod;
+    setLinkedBigInteger(&pstFactor->ptrFactor, pValN);
     pstFactor->multiplicity = 1;
     pstFactor++;
-    ptrFactorsMod += *ptrFactorsMod;
-    ptrFactorsMod++;
     ptrSolution1++;
     ptrSolution2++;
     solutionNbr++;
@@ -234,15 +230,28 @@ static void SolveModularLinearEquation(BigInteger *pValA, const BigInteger *pVal
     BigIntPowerOf2(ptrSolution1, powerOf2);
     CopyBigInt(&common.quad.Increment[solutionNbr], ptrSolution1);
     Exponents[solutionNbr] = 1;
-    BigInteger2IntArray(ptrFactorsMod, ptrSolution1);
-    pstFactor->ptrFactor = ptrFactorsMod;
+    setLinkedBigInteger(&pstFactor->ptrFactor, ptrSolution1);
     pstFactor->multiplicity = 1;
     GetMontgomeryParmsPowerOf2(powerOf2);
+    NumberLengthBytes = pValB->nbrLimbs * (int)sizeof(int);
+    memcpy(common.quad.linearCoeff, pValB->limbs, NumberLengthBytes);
+    if (NumberLength > pValB->nbrLimbs)
+    {  // ComputeInversePower2 requires the limbs not used in BigInteger to be zero.
+      NumberLengthBytes = (NumberLength- pValB->nbrLimbs) * (int)sizeof(int);
+      memset(&common.quad.linearCoeff[pValB->nbrLimbs], 0, NumberLengthBytes);
+    }
+    NumberLengthBytes = pValC->nbrLimbs * (int)sizeof(int);
+    memcpy(common.quad.constantCoeff, pValC->limbs, NumberLengthBytes);
+    if (NumberLength > pValC->nbrLimbs)
+    {  // modmult requires the limbs not used in BigInteger to be zero.
+      NumberLengthBytes = (NumberLength - pValC->nbrLimbs) * (int)sizeof(int);
+      memset(&common.quad.constantCoeff[pValC->nbrLimbs], 0, NumberLengthBytes);
+    }
     // Use ValA (which is zero for linear equations) as a temporary area.
     // ptrSolution1 <- 1 / |ValB|
-    ComputeInversePower2(pValB->limbs, ptrSolution1->limbs, pValA->limbs);
+    ComputeInversePower2(common.quad.linearCoeff, ptrSolution1->limbs, pValA->limbs);
     // Compute ptrSolution1 as |ValC| / |ValB|
-    modmult(ptrSolution1->limbs, pValC->limbs, ptrSolution1->limbs);
+    modmult(ptrSolution1->limbs, common.quad.constantCoeff, ptrSolution1->limbs);
     NumberLengthBytes = NumberLength * (int)sizeof(int);
     // Compute ptrSolution1 as -ValC / ValB
     if (pValB->sign == pValC->sign)
@@ -945,7 +954,7 @@ void SolveEquation(BigInteger* pValA, const BigInteger* pValB,
     BigInteger2IntArray(nbrToFactor, pValN);
     ptrFactorDec = tofactorDec;
     Bin2Dec(&ptrFactorDec, pValN->limbs, pValN->nbrLimbs, groupLen);
-    factor(pValN, nbrToFactor, factorsMod, astFactorsMod);
+    factor(pValN, nbrToFactor, astFactorsMod);
   }
   intToBigInteger(&Q, 0);
   nbrFactors = astFactorsMod[0].multiplicity;
@@ -961,8 +970,7 @@ void SolveEquation(BigInteger* pValA, const BigInteger* pValB,
       pstFactor++;
       continue;
     }
-    NumberLength = *pstFactor->ptrFactor;
-    IntArray2BigInteger(pstFactor->ptrFactor, &prime);
+    getBigIntegerFromLinked(pstFactor->ptrFactor, &prime);
     (void)BigIntPowerIntExp(&prime, expon, &V);
     (void)BigIntRemainder(pValA, &prime, &L);
     if (BigIntIsZero(&L) && !((prime.nbrLimbs == 1) && (prime.limbs[0].x == 2)))

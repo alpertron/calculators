@@ -36,6 +36,17 @@
 #define LOG_2            0.69314718055994531
 #define LOG_3            1.09861228866810969
 
+enum eProgressStep
+{
+  NO_PROGRESS = 0,
+  ECM_STEP1_BODY = 1,
+  ECM_STEP2_BODY = 2,
+  ECM_STEP1_GCD = 3,
+  ECM_STEP2_GCD = 4,
+  ECM_STEP2_INIT = 5,
+  SHOW_PROGRESS = 6
+};
+
 struct mylimb
 {
   int x;

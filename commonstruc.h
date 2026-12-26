@@ -362,6 +362,8 @@ struct stQuad
   BigInteger valueV;
   BigInteger valueW;
   BigInteger valueY;
+  limb linearCoeff[MAX_LEN];
+  limb constantCoeff[MAX_LEN];
 };
 
 // Sum of squares and divisors are used at the same time.

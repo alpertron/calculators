@@ -27,6 +27,7 @@
 #include "commonstruc.h"
 #include "quadmodLL.h"
 #include "copyStr.h"
+#include "linkedbignbr.h"
 
 enum eLinearSolution
 {
@@ -563,8 +564,7 @@ static void showFactors(const BigInteger *value)
   pstFactor = &astFactorsMod[1];
   for (int index = 0; index < numFactors; index++)
   {
-    NumberLength = *pstFactor->ptrFactor;
-    IntArray2BigInteger(pstFactor->ptrFactor, &prime);
+    getBigIntegerFromLinked(pstFactor->ptrFactor, &prime);
     if (pstFactor->multiplicity == 0)
     {
       pstFactor++;
@@ -797,7 +797,7 @@ void SolveQuadModEquation(void)
     BigInteger2IntArray(nbrToFactor, &modulus);
     ptrFactorDec = tofactorDec;
     Bin2Dec(&ptrFactorDec, modulus.limbs, modulus.nbrLimbs, groupLen);
-    factor(&modulus, nbrToFactor, factorsMod, astFactorsMod);
+    factor(&modulus, nbrToFactor, astFactorsMod);
     CopyBigInt(&LastModulus, &modulus);           // Do not factor again same modulus.
     if (teach)
     {
@@ -1737,7 +1737,7 @@ static void NonSquareDiscriminant(void)
   BigInteger2IntArray(nbrToFactor, &ValK);
   ptrFactorDec = tofactorDec;
   Bin2Dec(&ptrFactorDec, ValK.limbs, ValK.nbrLimbs, groupLen);
-  factor(&ValK, nbrToFactor, factorsMod, astFactorsMod);
+  factor(&ValK, nbrToFactor, astFactorsMod);
   CopyBigInt(&LastModulus, &ValK);           // Do not factor again same modulus.
   ValK.sign = ValKSignBak;
   // Find all indexes of prime factors with even multiplicity.
@@ -1996,8 +1996,7 @@ static void NonSquareDiscriminant(void)
         }
         else
         {
-          NumberLength = *pstFactor->ptrFactor;
-          IntArray2BigInteger(pstFactor->ptrFactor, &bigTmp);
+          getBigIntegerFromLinked(pstFactor->ptrFactor, &bigTmp);
           (void)BigIntMultiply(&bigTmp, &bigTmp, &U3);
           pstFactor->multiplicity -= 2;
           (void)BigIntDivide(&ValK, &U3, &ValK);       // Divide by square of prime.
@@ -2016,8 +2015,7 @@ static void NonSquareDiscriminant(void)
         else
         {
           pstFactor = &astFactorsMod[indexEvenMultiplicity[index]];
-          NumberLength = *pstFactor->ptrFactor;
-          IntArray2BigInteger(pstFactor->ptrFactor, &bigTmp);
+          getBigIntegerFromLinked(pstFactor->ptrFactor, &bigTmp);
           (void)BigIntMultiply(&bigTmp, &bigTmp, &U3);
           pstFactor->multiplicity += 2;
           (void)BigIntMultiply(&ValK, &U3, &ValK);     // Multiply by square of prime.
@@ -2805,7 +2803,7 @@ static void PerfectSquareDiscriminant(void)
   BigInteger2IntArray(nbrToFactor, &ValZ);
   ptrFactorDec = tofactorDec;
   Bin2Dec(&ptrFactorDec, ValZ.limbs, ValZ.nbrLimbs, groupLen);
-  factor(&ValZ, nbrToFactor, factorsMod, astFactorsMod);
+  factor(&ValZ, nbrToFactor, astFactorsMod);
   CopyBigInt(&LastModulus, &ValZ);           // Do not factor again same modulus.
   ValZ.sign = signTemp;       // Restore sign of Z = 4ak/RS.
   // x = (NI - JM) / D(IL - MH) and y = (JL - NH) / D(IL - MH)
@@ -2874,8 +2872,7 @@ static void PerfectSquareDiscriminant(void)
           pstFactor++;
           continue;
         }
-        NumberLength = *pstFactor->ptrFactor;
-        IntArray2BigInteger(pstFactor->ptrFactor, &prime);
+        getBigIntegerFromLinked(pstFactor->ptrFactor, &prime);
         (void)BigIntMultiply(&currentFactor, &prime, &currentFactor);
         counters[index]++;
         break;
@@ -2887,8 +2884,7 @@ static void PerfectSquareDiscriminant(void)
         pstFactor++;
         continue;
       }
-      NumberLength = *pstFactor->ptrFactor;
-      IntArray2BigInteger(pstFactor->ptrFactor, &prime);
+      getBigIntegerFromLinked(pstFactor->ptrFactor, &prime);
       (void)BigIntDivide(&currentFactor, &prime, &currentFactor);
       counters[index]--;
       break;
@@ -3854,6 +3850,10 @@ void quadText(char *coefAText, char *coefBText, char *coefCText,
               char *coefDText, char *coefEText, char *coefFText)
 {
   int coeffNbr;
+  if (initLinkedBigInt())
+  {
+    initFactorsMod();
+  }
   struct stValidateCoeff *pstValidateCoeff = astValidateCoeff;
   showDivGcd = false;
   astValidateCoeff[0].expression = coefAText;

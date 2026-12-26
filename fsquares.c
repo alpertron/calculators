@@ -30,6 +30,7 @@
 #include "tsquares.h"
 #include "copyStr.h"
 #include "commonstruc.h"
+#include "linkedbignbr.h"
 
 static void batchSquaresCallback(char** pptrOutput, int type);
 
@@ -219,6 +220,7 @@ int fsquares(void)
 void fsquaresText(char *input, int grpLen)
 {
   char *ptrOutput;
+  initLinkedBigInt();
   if (valuesProcessed == 0)
   {
     common.misc.groupLength = grpLen;

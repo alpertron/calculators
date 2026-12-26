@@ -26,12 +26,12 @@
 #include "showtime.h"
 #include "copyStr.h"
 #include "commonstruc.h"
+#include "linkedbignbr.h"
 
 static BigInteger ReValue;
 static BigInteger ImValue;
 static char *ptrOutput;
-static struct sFactors astFactorsNorm[1000];
-static int factorsNorm[10000];
+static struct sFactors astFactorsNorm[5000];
 static int NbrFactorsNorm;
 static limb bigBase[MAX_LEN];
 static BigInteger mult1;
@@ -118,14 +118,13 @@ void GaussianFactorization(void)
     copyStr(&ptrFactorDec, "&sup2; + ");
     Bin2Out(&ptrFactorDec, ImValue.limbs, ImValue.nbrLimbs, groupLen);
     copyStr(&ptrFactorDec, "&sup2;");
-    factor(&tofactor, nbrToFactor, factorsNorm, astFactorsNorm);
+    factor(&tofactor, nbrToFactor, astFactorsNorm);
     NbrFactorsNorm = astFactorsNorm[0].multiplicity;
     pstFactor = &astFactorsNorm[1];
     for (int index = 0; index < NbrFactorsNorm; index++)
     {
-      const int *ptrPrime = pstFactor->ptrFactor;
-      NumberLength = *ptrPrime;
-      IntArray2BigInteger(ptrPrime, &prime);
+      const struct linkedBigInt *ptrPrime = pstFactor->ptrFactor;
+      getBigIntegerFromLinked(ptrPrime, &prime);
       if ((prime.nbrLimbs == 1) && (prime.limbs[0].x == 2))
       {             // Prime factor is 2.
         for (index2 = 0; index2 < pstFactor->multiplicity; index2++)
@@ -288,9 +287,13 @@ static void DivideGaussian(const BigInteger *real, const BigInteger *imag)
   }
 }
 
-void gaussianText(char *valueText, int doFactorization)
+void gaussianText(const char *valueText, int doFactorization)
 {
   enum eExprErr rc;
+  if (initLinkedBigInt())
+  {
+    initFactorsMod();
+  }
 #ifndef __EMSCRIPTEN__
   groupLen = 6;
 #endif

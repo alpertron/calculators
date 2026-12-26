@@ -27,6 +27,7 @@
 #include "output.h"
 #include "copyStr.h"
 #include "commonstruc.h"
+#include "linkedbignbr.h"
 
 static void batchSqCubesCallback(char** pptrOutput, int type);
 static int Exponent = 3;
@@ -116,6 +117,7 @@ static int tsqcubes(const BigInteger *pArgument, int expon)
 void tsqcubesText(char *input, int grpLen, int expon)
 {
   char *ptrOutput;
+  initLinkedBigInt();
   if (valuesProcessed == 0)
   {
     common.misc.groupLength = grpLen;
