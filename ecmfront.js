@@ -428,13 +428,13 @@ function updateVerbose(isVerbose)
   let len = cssRules.length;
   for (index=0; index<len; index++)
   {
-    if (cssRules[index >> 0].selectorText === ".verbose")
+    if (cssRules[index].selectorText === ".verbose")
     {
-      cssRules[index >> 0].style["display"] = (isVerbose? "inline": "none");
+      cssRules[index].style["display"] = (isVerbose? "inline": "none");
     }
-    if (cssRules[index >> 0].selectorText === ".terse")
+    if (cssRules[index].selectorText === ".terse")
     {
-      cssRules[index >> 0].style["display"] = (isVerbose? "none": "inline");
+      cssRules[index].style["display"] = (isVerbose? "none": "inline");
     }
   }
 }
@@ -940,8 +940,8 @@ function startUp()
   let ctr;
   for (ctr=0; ctr<points.length; ctr+=2)
   {
-    x = points[ctr >> 0];
-    y = points[(ctr+1) >> 0];
+    x = points[ctr];
+    y = points[ctr+1];
     ctx.fillRect(20+x*10+1,(28-y)*10+1,9,9);
     if (y !== 0)
     {

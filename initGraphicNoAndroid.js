@@ -129,9 +129,9 @@ function copyStr(startOffset, str)
   let idx;
   for (idx = 0; idx < str.length; idx++)
   {
-    HEAPU8[(startOffset+idx) >> 0] = str.codePointAt(idx);
+    HEAPU8[startOffset+idx] = str.codePointAt(idx);
   }
-  HEAPU8[(startOffset+idx) >> 0] = 0;
+  HEAPU8[startOffset+idx] = 0;
 }
 
 function drawPartialGraphic(xminDisp, xmaxDisp, yminDisp, ymaxDisp)

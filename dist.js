@@ -43,7 +43,7 @@ function clearScreen()
   let index;
   for (index=0; index<donotshow.length; index++)
   {
-    donotshow[index >> 0].style.display = "none";
+    donotshow[index].style.display = "none";
   }
   hide("mainmenu");
   hide("help");
@@ -62,7 +62,7 @@ function setTextToClass(text, className)
   let index;
   for (index=0; index<elems.length; index++)
   {
-    elems[index >> 0].innerHTML = text;
+    elems[index].innerHTML = text;
   }
 }
 
@@ -70,9 +70,9 @@ function getCityName(cityIndex, includeCountries)
 {
   if (includeCountries)
   {
-    return cityName[cityIndex >> 0]+" ("+countryName[cityIndex >> 0]+")";
+    return cityName[cityIndex]+" ("+countryName[cityIndex]+")";
   }
-  return cityName[cityIndex >> 0];
+  return cityName[cityIndex];
 }
 
 function getDistance(Lat1, Lon1, Lat2, Lon2)
@@ -179,7 +179,7 @@ function test1(complete)
         cityTo = Math.floor(Math.random()*cityData.length);
       } while (cityFrom === cityTo);
     }
-    get("ord1").textContent = ordinal[(questionNbr - 1) >> 0];
+    get("ord1").textContent = ordinal[questionNbr - 1];
     get("score1").textContent = score + " " + pointText + (score === 1?"":"s");
   }
   else
@@ -189,21 +189,21 @@ function test1(complete)
   }
   cityNameFrom = getCityName(cityFrom, withCountries || questionNbr === 0);
   cityNameTo = getCityName(cityTo, withCountries || questionNbr === 0);
-  LatFrom = Latitude[cityFrom >> 0];
-  LongFrom = Longitude[cityFrom >> 0];
-  LatTo = Latitude[cityTo >> 0];
-  LongTo = Longitude[cityTo >> 0];
+  LatFrom = Latitude[cityFrom];
+  LongFrom = Longitude[cityFrom];
+  LatTo = Latitude[cityTo];
+  LongTo = Longitude[cityTo];
   setTextToClass(cityNameFrom, "cityctry_from");
   setTextToClass(cityNameTo, "cityctry_to");
   toShow = document.getElementsByClassName(questionNbr === 0?"findDist": "notFindDist");
   for (index=0; index<toShow.length; index++)
   {
-    toShow[index >> 0].style.display = "block";
+    toShow[index].style.display = "block";
   }
   toShow = document.getElementsByClassName(questionNbr === 0?"notFindDist": "findDist");
   for (index=0; index<toShow.length; index++)
   {
-    toShow[index >> 0].style.display = "none";
+    toShow[index].style.display = "none";
   }
   if (complete)
   {
@@ -311,12 +311,12 @@ function test1(complete)
       test11 = document.getElementsByClassName("test1_1");
       for (index=0; index<test11.length; index++)
       {
-        test11[index >> 0].style.display="none";
+        test11[index].style.display="none";
       }
       test12 = document.getElementsByClassName("test1_2");
       for (index=0; index<test12.length; index++)
       {
-        test12[index >> 0].style.display="block";
+        test12[index].style.display="block";
       }
       get("nextq").style.display = (questionNbr>10? "none": "inline");
     }
@@ -326,12 +326,12 @@ function test1(complete)
     test11 = document.getElementsByClassName("test1_1");
     for (index=0; index<test11.length; index++)
     {
-      test11[index >> 0].style.display="block";
+      test11[index].style.display="block";
     }
     test12 = document.getElementsByClassName("test1_2");
     for (index=0; index<test12.length; index++)
     {
-      test12[index >> 0].style.display="none";
+      test12[index].style.display="none";
     }
   }
   show("test1");
@@ -349,7 +349,7 @@ function test2()
   let idx, innerIdx, randomValue;
   
   clearScreen();
-  get("ord2").textContent = ordinal[(questionNbr - 1) >> 0];
+  get("ord2").textContent = ordinal[questionNbr - 1];
   for (idx=0; idx<6; idx++)
   {
     do
@@ -357,13 +357,13 @@ function test2()
       randomValue = Math.floor(Math.random()*cityData.length);
       for (innerIdx=0; innerIdx<idx; innerIdx++)
       {
-        if (cityIdx[innerIdx >> 0] === randomValue)
+        if (cityIdx[innerIdx] === randomValue)
         {
           break;    
         }
       }
     } while (idx !== innerIdx);
-    cityIdx[idx >> 0] = randomValue;
+    cityIdx[idx] = randomValue;
     get("city"+(idx+1)).textContent = getCityName(randomValue, withCountries);
   }
   get("score4").textContent = score + " " + pointText + (score === 1?"":"s");
@@ -384,40 +384,40 @@ function showResultsTest2(playerInput)
   {
     for (k=1; k<=5; k++)
     {
-      arrayDist[i++ >> 0] = getDistance(Latitude[cityIdx[j >> 0] >> 0],
-             Longitude[cityIdx[j >> 0] >> 0], Latitude[cityIdx[k >> 0] >> 0],
-             Longitude[cityIdx[k >> 0] >> 0]);
+      arrayDist[i++] = getDistance(Latitude[cityIdx[j]],
+             Longitude[cityIdx[j]], Latitude[cityIdx[k]],
+             Longitude[cityIdx[k]]);
     }
   }
   for (j=0; j<24; j++)
   {
-    arrayComb[j >> 0] = "123412431324134214231432213421432314234124132431312431423214324134123421412341324213423143124321".substring(j*4,j*4+4);
-    combination = "0" + arrayComb[j >> 0] + "5";
-    arrayDistComb[j >> 0] = 0;
+    arrayComb[j] = "123412431324134214231432213421432314234124132431312431423214324134123421412341324213423143124321".substring(j*4,j*4+4);
+    combination = "0" + arrayComb[j] + "5";
+    arrayDistComb[j] = 0;
     for (k=0; k<5; k++)
     {
       u = parseInt(combination.substring(k,k+1), 10);
       v = parseInt(combination.substring(k+1,k+2), 10);
-      arrayDistComb[j >> 0] += arrayDist[(u*5+v-1) >> 0];
+      arrayDistComb[j] += arrayDist[(u*5+v-1)];
     }
     for (k=j; k>0; k--)
     {
-      if (arrayDistComb[k >> 0] > arrayDistComb[(k-1) >> 0])
+      if (arrayDistComb[k] > arrayDistComb[(k-1)])
       {
         break;
       }
-      i = arrayDistComb[k >> 0];
-      arrayDistComb[k >> 0] = arrayDistComb[(k-1) >> 0];
-      arrayDistComb[(k-1) >> 0] = i;
-      temp = arrayComb[k >> 0];
-      arrayComb[k >> 0] = arrayComb[(k-1) >> 0];
-      arrayComb[(k-1) >> 0] = temp;
+      i = arrayDistComb[k];
+      arrayDistComb[k] = arrayDistComb[k-1];
+      arrayDistComb[k-1] = i;
+      temp = arrayComb[k];
+      arrayComb[k] = arrayComb[k-1];
+      arrayComb[k-1] = temp;
     }
   }
   position = -1;
   for (j=0; j<24; j++)
   {
-    combination = arrayComb[j >> 0];
+    combination = arrayComb[j];
     if (combination === playerInput)
     {
       position = j;
@@ -475,14 +475,14 @@ function listCities(onlyList)
   for (idx=0; idx<cityData.length; idx++)
   {
     signLat = 0;
-    degminLat = Latitude[idx >> 0];
+    degminLat = Latitude[idx];
     if (degminLat < 0)
     {
       degminLat = -degminLat;
       signLat = -1;
     }
     signLon = 0;
-    degminLon = Longitude[idx >> 0];
+    degminLon = Longitude[idx];
     if (degminLon < 0)
     {
       degminLon = -degminLon;
@@ -557,17 +557,17 @@ function startUp()
   westText = get("West").innerHTML;
   for (index=0; index<cityData.length; index++)
   {
-    s = cityData[index >> 0];
-    cityName[index >> 0] = s.substring(0, s.indexOf(","));
-    countryName[index >> 0] = s.substring(s.indexOf(",")+1, s.indexOf(":"));
+    s = cityData[index];
+    cityName[index] = s.substring(0, s.indexOf(","));
+    countryName[index] = s.substring(s.indexOf(",")+1, s.indexOf(":"));
     degmin = parseInt(s.substring(s.indexOf(":")+1, s.indexOf(";")), 10);
     degLat = Math.floor(Math.abs(degmin) / 100);
     minLat = Math.abs(degmin) % 100;
-    Latitude[index >> 0] = (60 * degLat + minLat) * (degmin>0? 1:-1);       // Convert degrees and minutes to minutes.
+    Latitude[index] = (60 * degLat + minLat) * (degmin>0? 1:-1);       // Convert degrees and minutes to minutes.
     degmin = parseInt(s.substring(s.indexOf(";")+1, s.length), 10);
     degLon = Math.floor(Math.abs(degmin) / 100);
     minLon = Math.abs(degmin) % 100;
-    Longitude[index >> 0] = (60 * degLon + minLon) * (degmin>0? 1:-1);      // Convert degrees and minutes to minutes.
+    Longitude[index] = (60 * degLon + minLon) * (degmin>0? 1:-1);      // Convert degrees and minutes to minutes.
   }
   get("1with").onclick = function ()
   {
