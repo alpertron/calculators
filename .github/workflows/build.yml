@@ -93,7 +93,7 @@ jobs:
             -Dsonar.projectKey=alpertron_calculators \
             -Dsonar.sources=. \
             -Dsonar.exclusions="**/*.md, **/docs/**, OldApplets/**, **/*.java, **/build-wrapper-dump.json" \
-            -Dsonar.cfamily.build-wrapper-output="${{ env.BUILD_WRAPPER_OUT_DIR }}" \
+            -Dsonar.cfamily.compile-commands="${{ env.BUILD_WRAPPER_OUT_DIR }}/compile_commands.json" \
             -Dsonar.coverageReportPaths=coverage.xml \
             -Dsonar.cfamily.cache.enabled=false \
             -Dsonar.scanner.skipJreProvisioning=true
