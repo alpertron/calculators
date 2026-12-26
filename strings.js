@@ -27,14 +27,14 @@ function ptrToString(ptr)
   {
     for (i=0; i<1024; i++)
     {
-      t = HEAPU8[((ptr++)>>0)];
+      t = HEAPU8[ptr++];
       if (t === 0)
       {
         break;
       }
       if (t>=128)
       {
-        t = ((t-192)<<6) + HEAPU8[((ptr++)>>0)] - 128;
+        t = ((t-192)<<6) + HEAPU8[ptr++] - 128;
       }
       str += String.fromCharCode(t);
     }

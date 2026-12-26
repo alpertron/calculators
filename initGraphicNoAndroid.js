@@ -44,7 +44,7 @@ function startLowLevelCode(type)
   let getPixels;
   let asmJSbuffer;
   let bufSize = 33554432;
-  startOffset = 11000000|0;
+  startOffset = 11000000;
   imgData = canvas.getContext("2d").createImageData(2048, 4096);  // 32 MB;
   buffer = imgData.data.buffer;
   bitsCanvas = new Uint8Array(buffer);
