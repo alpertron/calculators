@@ -103,7 +103,7 @@ del obj.o
 
 :generate_glue_code
 rem ========================= GENERATION OF GLUE CODE ========================
-java -jar %compilerName% %compilerOptions% --js intfwebw.js --js commonwebw.js --js_output_file intWW.js
+java -jar %compilerName% %compilerOptions% --js intfwebw.js --js strings.js --js_output_file intWW.js
 @if errorlevel 1 exit /b 1
 
 java -jar %compilerName% -D app=0 %compilerOptions% --js cache.js --js calccode.js --js firstLineNoAndroid.js %fsquaresJS% --js worker.js --js_output_file WebGlue.js
@@ -130,7 +130,7 @@ java -jar %compilerName% -D app=6 %compilerOptionsAnd% --js firstLineAndroid.js 
 @if errorlevel 1 exit /b 1
 @call :generate_glue_code_subr TSQCUBES.HTM tsqcubes.html TCUADCUB.HTM tcuadcub.html tsqcubes %1
 
-java -jar %compilerName% %compilerOptions% --js ecmfwebw.js --js commonwebw.js --js_output_file intWW.js
+java -jar %compilerName% %compilerOptions% --js ecmfwebw.js --js strings.js --js_output_file intWW.js
 @if errorlevel 1 exit /b 1
 
 java -jar %compilerName% -D android=0 %compilerOptions% --js cache.js --js calccode.js %polfactJS% --js worker.js --js_output_file WebGlue.js

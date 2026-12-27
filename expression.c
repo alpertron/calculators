@@ -171,9 +171,13 @@ static enum eExprErr PerformGCDorLCM(char token, int stackIndexThreshold,
   {     // Delete from operand stack when binary AND/OR short-circuited.
     for (int parmNbr = 1; parmNbr < nbrParameters; parmNbr++)
     {
-      stackIndex--;
+      if (stackIndex < 0 || stackIndex >= EXPR_STACK_SIZE)
+      {
+        return EXPR_CANNOT_PARSE_EXPRESSION;
+      }
       deleteLinkedBigInteger(exprStack[stackIndex]);
       exprStack[stackIndex] = NULL;
+      stackIndex--;
     }
     return EXPR_OK;
   }
@@ -184,11 +188,11 @@ static enum eExprErr PerformGCDorLCM(char token, int stackIndexThreshold,
   for (int parmNbr = 1; parmNbr < nbrParameters; parmNbr++)
   {
     enum eExprErr rc;
-    stackIndex--;
     if (getCurrentStackValue(&curStack2) != EXPR_OK)
     {
       return EXPR_CANNOT_PARSE_EXPRESSION;
     }
+    stackIndex--;
     if (token == TOKEN_LCM)
     {
       rc = BigIntLcm(&curStack, &curStack2, &curStack);
@@ -231,8 +235,8 @@ static enum eExprErr getParms(int nbrParms, int stackIndexThreshold)
   {     // Part of second operand of binary AND/OR short-circuited.
     for (int parmNbr = 1; parmNbr < nbrParms; parmNbr++)
     {
-      stackIndex--;
       deleteLinkedBigInteger(exprStack[stackIndex]);
+      stackIndex--;
       exprStack[stackIndex] = NULL;
     }
     return EXPR_SHORT_CIRCUIT;
