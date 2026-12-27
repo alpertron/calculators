@@ -188,11 +188,11 @@ static enum eExprErr PerformGCDorLCM(char token, int stackIndexThreshold,
   for (int parmNbr = 1; parmNbr < nbrParameters; parmNbr++)
   {
     enum eExprErr rc;
+    stackIndex--;
     if (getCurrentStackValue(&curStack2) != EXPR_OK)
     {
       return EXPR_CANNOT_PARSE_EXPRESSION;
     }
-    stackIndex--;
     if (token == TOKEN_LCM)
     {
       rc = BigIntLcm(&curStack, &curStack2, &curStack);

@@ -8,9 +8,9 @@
     <DebuggerFlavor>WindowsLocalDebugger</DebuggerFlavor>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
-    <LocalDebuggerCommandArguments>0 27 82 "2^256"</LocalDebuggerCommandArguments>
+    <LocalDebuggerCommandArguments>"gcd(20, 30, 50)"</LocalDebuggerCommandArguments>
     <DebuggerFlavor>WindowsLocalDebugger</DebuggerFlavor>
-    <LocalDebuggerCommandArgumentsHistory>34 1632173972 10779215329|"221313+sumdigits(23,10)+numdigits(232,10)+revdigits(765,10)+gcd(8,6)+minfact(143)+totient(226)+jacobi(3,7)+modpow(3,8,29)"|0 27 82 115792089237316195423570985008687907853269984665640564039457584007913129639936|1 2 3 7|0 27 82 "2^256"|</LocalDebuggerCommandArgumentsHistory>
+    <LocalDebuggerCommandArgumentsHistory>0 27 82 115792089237316195423570985008687907853269984665640564039457584007913129639936|1 2 3 7|0 27 82 "2^256"|gcd(20, 30, 50)|"gcd(20, 30, 50)"|</LocalDebuggerCommandArgumentsHistory>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
     <LocalDebuggerCommandArguments>"(10^17822 / 548963853852)"</LocalDebuggerCommandArguments>
