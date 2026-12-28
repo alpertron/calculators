@@ -244,13 +244,13 @@ function startUp()
     applet.style.display = inline;
     animate.style.display = none;
     stop.style.display = inline;
-    incrX = parseFloat(xincr.value);
-    incrY = parseFloat(yincr.value);
+    incrX = Number.parseFloat(xincr.value);
+    incrY = Number.parseFloat(yincr.value);
     oldX = 0;
     oldY = 0;
     setNewDimensionsForCanvas();
     updateGraphic(0, 1);
-    interval = setInterval(animation, parseFloat(delay.value) * 1000);    
+    interval = setInterval(animation, Number.parseFloat(delay.value) * 1000);    
   };
   cancelanim.onclick = function()
   {

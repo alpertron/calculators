@@ -369,7 +369,7 @@ function startUp()
     get("calcN").onclick = function()
     {
       let expon = get("expon").value;
-      if (!/^\d+$/.test(expon) || parseInt(expon, 10)%2 === 0)
+      if (!/^\d+$/.test(expon) || Number.parseInt(expon, 10)%2 === 0)
       {
         get("result").innerHTML = get("expodd").innerHTML;
       }

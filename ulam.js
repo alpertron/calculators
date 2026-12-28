@@ -122,7 +122,7 @@ function animation()
   }
   if (diffStart !== 0)
   {
-    start.value = (parseInt(start.value, 10) + diffStart).toString();
+    start.value = (Number.parseInt(start.value, 10) + diffStart).toString();
     updateGraphic(start, 2);
   }
   if (diffX !== 0 || diffY !== 0 || diffStart !== 0)
@@ -259,15 +259,15 @@ function startUp()
     applet.style.display = inline;
     animate.style.display = none;
     stop.style.display = inline;
-    incrX = parseFloat(xincr.value);
-    incrY = parseFloat(yincr.value);
-    incrStart = parseFloat(sincr.value);
+    incrX = Number.parseFloat(xincr.value);
+    incrY = Number.parseFloat(yincr.value);
+    incrStart = Number.parseFloat(sincr.value);
     oldX = 0;
     oldY = 0;
     oldStart = 0;
     setNewDimensionsForCanvas();
     updateGraphic(center, 1);
-    interval = setInterval(animation, parseFloat(delay.value) * 1000);
+    interval = setInterval(animation, Number.parseFloat(delay.value) * 1000);
   };
   cancelanim.onclick = function()
   {

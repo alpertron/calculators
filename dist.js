@@ -124,7 +124,7 @@ function getDirection(Lat1, Lon1, Lat2, Lon2)
     }
   }
   AngAux = (Angle + 348) % 360;
-  return Angle + " " + degreeText + (Angle===1?"":"s") + " (" + direction[parseInt(Math.floor(AngAux/22.5), 10)] + ")";
+  return Angle + " " + degreeText + (Angle===1?"":"s") + " (" + direction[Number.parseInt(Math.floor(AngAux/22.5), 10)] + ")";
 }
 
 function getDaytime(Lat)
@@ -184,8 +184,8 @@ function test1(complete)
   }
   else
   {      // Query distance between two cities.
-    cityFrom = parseInt(get("cityFrom").value, 10) - 1;
-    cityTo = parseInt(get("cityTo").value, 10) - 1;
+    cityFrom = Number.parseInt(get("cityFrom").value, 10) - 1;
+    cityTo = Number.parseInt(get("cityTo").value, 10) - 1;
   }
   cityNameFrom = getCityName(cityFrom, withCountries || questionNbr === 0);
   cityNameTo = getCityName(cityTo, withCountries || questionNbr === 0);
@@ -207,7 +207,7 @@ function test1(complete)
   }
   if (complete)
   {
-    playerDist = parseInt(get("dist1").value, 10);
+    playerDist = Number.parseInt(get("dist1").value, 10);
     trueDist = getDistance(LatFrom, LongFrom, LatTo, LongTo);
     get("dist12_1").textContent = playerDist + " " + kmText + (playerDist===1?"":"s");
     get("dist12_2").textContent = get("dist12_3").textContent = trueDist + " " + kmText + (trueDist===1?"":"s");
@@ -396,8 +396,8 @@ function showResultsTest2(playerInput)
     arrayDistComb[j] = 0;
     for (k=0; k<5; k++)
     {
-      u = parseInt(combination.substring(k,k+1), 10);
-      v = parseInt(combination.substring(k+1,k+2), 10);
+      u = Number.parseInt(combination.substring(k,k+1), 10);
+      v = Number.parseInt(combination.substring(k+1,k+2), 10);
       arrayDistComb[j] += arrayDist[(u*5+v-1)];
     }
     for (k=j; k>0; k--)
@@ -430,10 +430,10 @@ function showResultsTest2(playerInput)
     text += getCityName(cityIdx[0], withCountries) + " &rarr; ";
     for (k=0; k<4; k++)
     {
-      text += getCityName(cityIdx[parseInt(combination.substring(k, k+1), 10)], withCountries) + " &rarr; ";
+      text += getCityName(cityIdx[Number.parseInt(combination.substring(k, k+1), 10)], withCountries) + " &rarr; ";
     }
     parcScore = Math.round((1-j/23)*(1-j/23)*100);
-    text += getCityName(cityIdx[5], withCountries) + ": "+ arrayDistComb[parseInt(j, 10)] +
+    text += getCityName(cityIdx[5], withCountries) + ": "+ arrayDistComb[Number.parseInt(j, 10)] +
         " km (" + parcScore + " " + pointText +(parcScore === 1?"":"s") + ")";
   }
   text += "</ol>";
@@ -518,10 +518,10 @@ function grayFindDistButton()
   let strCityFrom = get("cityFrom").value;
   let strCityTo = get("cityTo").value;
   let findDist = get("findDist");
-  if (strCityFrom.length > 0 && parseInt(strCityFrom, 10) >= 1 &&
-      parseInt(strCityFrom, 10) <= cityData.length &&
-      strCityTo.length > 0 && parseInt(strCityTo, 10) >= 1 &&
-      parseInt(strCityTo, 10) <= cityData.length)
+  if (strCityFrom.length > 0 && Number.parseInt(strCityFrom, 10) >= 1 &&
+      Number.parseInt(strCityFrom, 10) <= cityData.length &&
+      strCityTo.length > 0 && Number.parseInt(strCityTo, 10) >= 1 &&
+      Number.parseInt(strCityTo, 10) <= cityData.length)
   {
     findDist.disabled = false;
   }
@@ -560,11 +560,11 @@ function startUp()
     s = cityData[index];
     cityName[index] = s.substring(0, s.indexOf(","));
     countryName[index] = s.substring(s.indexOf(",")+1, s.indexOf(":"));
-    degmin = parseInt(s.substring(s.indexOf(":")+1, s.indexOf(";")), 10);
+    degmin = Number.parseInt(s.substring(s.indexOf(":")+1, s.indexOf(";")), 10);
     degLat = Math.floor(Math.abs(degmin) / 100);
     minLat = Math.abs(degmin) % 100;
     Latitude[index] = (60 * degLat + minLat) * (degmin>0? 1:-1);       // Convert degrees and minutes to minutes.
-    degmin = parseInt(s.substring(s.indexOf(";")+1, s.length), 10);
+    degmin = Number.parseInt(s.substring(s.indexOf(";")+1, s.length), 10);
     degLon = Math.floor(Math.abs(degmin) / 100);
     minLon = Math.abs(degmin) % 100;
     Longitude[index] = (60 * degLon + minLon) * (degmin>0? 1:-1);      // Convert degrees and minutes to minutes.
@@ -674,7 +674,7 @@ function startUp()
   {
     let key = event.key;
     let value = get("cityFrom").value;
-    if (key === "Enter" && parseInt(value,10) >= 1 && parseInt(value,10) <= cityData.length)
+    if (key === "Enter" && Number.parseInt(value,10) >= 1 && Number.parseInt(value,10) <= cityData.length)
     {
       event.preventDefault();          // Do not propagate Enter key.
       get("cityTo").focus();           // Enter second city.
@@ -692,7 +692,7 @@ function startUp()
   {
     let key = event.key;
     let value = get("cityTo").value;
-    if (key === "Enter" && parseInt(value,10) >= 1 && parseInt(value,10) <= cityData.length)
+    if (key === "Enter" && Number.parseInt(value,10) >= 1 && Number.parseInt(value,10) <= cityData.length)
     {
       event.preventDefault();          // Do not propagate Enter key.
       questionNbr = 0;

@@ -65,7 +65,7 @@ function setButtonInfo(button, funcname, catIndex)
 {
   let btnName = funcname[catIndex*2 + 1];
   button.setAttribute("title", funcname[catIndex*2]);  // Text of tooltip.
-  let nbrArguments = parseInt(btnName.slice(-1), 10);
+  let nbrArguments = Number.parseInt(btnName.slice(-1), 10);
   if (nbrArguments >= 1 && nbrArguments <= 9)
   {
     let text = btnName.slice(0, -1) + "(";
