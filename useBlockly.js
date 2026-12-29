@@ -234,8 +234,7 @@ function useBlockly(callback)
   let blocklyArea = get("blocklyArea");
   let blocklyDiv = get("blocklyDiv");
   /** @type {string} */
-  let myToolbar = ecmToolbar.replace(/\{(\w+)([[\]\w]*)}/g, "<block type=\"$1\">$2</block>");
-  myToolbar = myToolbar.replace(/\[(\w+)]/g, "<value name=\"$1\"><shadow type=\"M\"><field name=\"1\">5</field></shadow></value>");
+  let myToolbar = replaceToolbarTags(ecmToolbar);
   Blockly.Blocks["M"] =
   {
     init:
@@ -325,6 +324,88 @@ function useBlockly(callback)
   };
   blocklyResize(null);
   Blockly.svgResize(workspace);
+}
+
+function isWordChar(c) {
+  return (c >= "A" && c <= "Z") ||
+         (c >= "a" && c <= "z") ||
+         (c >= "0" && c <= "9") ||
+         c === "_";
+}
+
+function replaceToolbarTags(str) {
+  let result = "";
+  let pos = 0;
+
+  while (pos < str.length) {
+    const brace = str.indexOf("{", pos);
+    const bracket = str.indexOf("[", pos);
+
+    if (brace >= 0 && (bracket < 0 || brace < bracket)) {
+      // Replace {type[optional fields]}
+      let end = brace + 1;
+
+      while (end < str.length && isWordChar(str.charAt(end))) {
+        end++;
+      }
+
+      if (end === brace + 1) {
+        result += str.substring(pos, brace + 1);
+        pos = brace + 1;
+        continue;
+      }
+
+      const type = str.substring(brace + 1, end);
+
+      while (end < str.length &&
+             (isWordChar(str.charAt(end)) ||
+              str.charAt(end) === "[" ||
+              str.charAt(end) === "]")) {
+        end++;
+      }
+
+      if (str.charAt(end) !== "}") {
+        result += str.substring(pos, brace + 1);
+        pos = brace + 1;
+        continue;
+      }
+
+      const fields = str.substring(brace + 1 + type.length, end);
+
+      result += str.substring(pos, brace) +
+                "<block type=\"" + type + "\">" + fields + "</block>";
+
+      pos = end + 1;
+    }
+    else if (bracket >= 0) {
+      // Replace [value]
+      let end = bracket + 1;
+
+      while (end < str.length && isWordChar(str.charAt(end))) {
+        end++;
+      }
+
+      if (end === bracket + 1 || str.charAt(end) !== "]") {
+        result += str.substring(pos, bracket + 1);
+        pos = bracket + 1;
+        continue;
+      }
+
+      const name = str.substring(bracket + 1, end);
+
+      result += str.substring(pos, bracket) +
+                "<value name=\"" + name +
+                "\"><shadow type=\"M\"><field name=\"1\">5</field></shadow></value>";
+
+      pos = end + 1;
+    }
+    else {
+      result += str.substring(pos);
+      break;
+    }
+  }
+
+  return result;
 }
 
 window["useBlockly"] = useBlockly;

@@ -271,20 +271,7 @@ function fromWorker(e)
       if (firstChar === "A" || firstChar === "B")
       {
         tofile = e.substring(1);
-        const regexVerbose = /<span class="verbose">(.*?)<\/span>/g;
-        const regexSpan = /<span(.*?)>(.*?)<\/span>/g;
-        const regexAbbr = /<abbr(.*?)>(.*?)<\/abbr>/g;
-        if (config.charAt(1) === "1")
-        {    // Discard HTML tags for verbose mode.
-          tofile = tofile.replace(regexVerbose, "$1").
-                          replace(regexAbbr, "$2").
-                          replace(regexSpan, "$2");
-        }
-        else
-        {    // Discard HTML tags for non-verbose mode.
-          tofile = tofile.replace(regexVerbose, "").
-                          replace(regexSpan, "$2");
-        }        
+        tofile = removeHtmlTags(tofile, config.charAt(1) === "1");
         show("savefile");
         resultText = "";
       }
@@ -311,6 +298,70 @@ function fromWorker(e)
       resultText = e.substring(1);
     }
   }
+}
+
+function removeHtmlTags(str, verbose) {
+  let result = "";
+  let pos = 0;
+
+  while (pos < str.length) {
+    const start = str.indexOf("<span", pos);
+    const abbr = verbose ? str.indexOf("<abbr", pos) : -1;
+
+    let tagStart;
+    let tagName;
+
+    if (start < 0) {
+      tagStart = abbr;
+      tagName = "abbr";
+    }
+    else if (abbr < 0 || start < abbr) {
+      tagStart = start;
+      tagName = "span";
+    }
+    else {
+      tagStart = abbr;
+      tagName = "abbr";
+    }
+
+    if (tagStart < 0) {
+      result += str.substring(pos);
+      break;
+    }
+
+    const attrStart = tagStart + tagName.length + 1;
+    const contentStart = str.indexOf(">", attrStart);
+
+    if (contentStart < 0) {
+      result += str.substring(pos);
+      break;
+    }
+
+    const closeTag = "</" + tagName + ">";
+    const end = str.indexOf(closeTag, contentStart + 1);
+
+    if (end < 0) {
+      result += str.substring(pos);
+      break;
+    }
+
+    const attributes = str.substring(attrStart, contentStart);
+    const content = str.substring(contentStart + 1, end);
+
+    result += str.substring(pos, tagStart);
+
+    if (tagName === "span" &&
+        attributes.indexOf('class="verbose"') >= 0 && !verbose) {
+      // Discard verbose content.
+    }
+    else {
+      result += content;
+    }
+
+    pos = end + closeTag.length;
+  }
+
+  return result;
 }
 
 function comingFromWorker(e)
