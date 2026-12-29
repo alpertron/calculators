@@ -401,7 +401,7 @@ function dowork(n)
   }
   else
   {
-    valueText = value.value.replace(/\u2011/g, "-");
+    valueText = value.value.replaceAll("u2011", "-");
     setStorage("ecmInput", value.value);
     if (n === -2 || n === 4)
     {     // Automatic factorization or pressed skip test.
@@ -759,14 +759,14 @@ function startUp()
     };
     let tmpHTML = divResult.innerHTML;
     // Convert <sup> and </sup> to exponentiation character.
-    tmpHTML = tmpHTML.replace(/<sup>/g, "^");
-    tmpHTML = tmpHTML.replace(/<\/sup>/g, "");
-    tmpHTML = tmpHTML.replace(/<p>/g, "");
-    tmpHTML = tmpHTML.replace(/<\/p>/g, "\n");
-    tmpHTML = tmpHTML.replace(/<li>/g, "");
-    tmpHTML = tmpHTML.replace(/<\/li>/g, "\n");
-    tmpHTML = tmpHTML.replace(/Show divisors/g, "");
-    tmpHTML = tmpHTML.replace(/Mostrar divisores/g, "");
+    tmpHTML = tmpHTML.replaceAll("<sup>", "^");
+    tmpHTML = tmpHTML.replaceAll("</sup>", "");
+    tmpHTML = tmpHTML.replaceAll("<p>", "");
+    tmpHTML = tmpHTML.replaceAll("</p>", "\n");
+    tmpHTML = tmpHTML.replaceAll("<li>", "");
+    tmpHTML = tmpHTML.replaceAll("</li>", "\n");
+    tmpHTML = tmpHTML.replaceAll("Show divisors", "");
+    tmpHTML = tmpHTML.replaceAll("Mostrar divisores", "");
     
     // Create a new div element
     let tempDivElement = document.createElement("div");

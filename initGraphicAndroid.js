@@ -69,7 +69,7 @@ function updateImageData(top, left, width, height)
     let binaryString = atob(base64.substring(base64RowSize*rowNbr, base64RowSize*(rowNbr+1)));
     for (let i = 0; i < binaryString.length; i++)
     {
-      uint8Array[i] = binaryString.charCodeAt(i);
+      uint8Array[i] = binaryString.codePointAt(i);
     }
     bitsCanvas.set(uint8Array.subarray(0, 4*width), leftPixelDest);
     leftPixelSrc += 8192;

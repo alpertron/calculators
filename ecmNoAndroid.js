@@ -53,7 +53,7 @@ function comingFromPolfact(value)
     let search = window.location.search;
     if (search.startsWith("?q="))
     {
-      value.value = decodeURIComponent(search.substring(3)).replace(/\{/g, "(").replace(/\}/g, ")");
+      value.value = decodeURIComponent(search.substring(3)).replaceAll("{", "(").replaceAll("}", ")");
       setStorage("ecmFactors", "");
       setStorage("ecmCurve", "");
       dowork(-2);
