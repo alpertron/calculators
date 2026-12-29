@@ -91,6 +91,9 @@ function startLowLevelCode(type)
       HEAPU8 = new Uint8Array(asm["memory"]["buffer"]);
       pixels = HEAPU8.subarray(asm["getPixels"]());
       updateGraphic(center, 1);
+    }).catch(function(error)
+    {
+      console.error("WebAssembly initialization failed:", error);
     });
   }
   else
