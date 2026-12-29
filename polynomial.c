@@ -2419,6 +2419,7 @@ void textErrorPol(char **pptrOutput, enum eExprErr rc)
     break;
   case EXPR_MODULUS_MUST_BE_GREATER_THAN_ONE:
     copyStr(&ptrOut, LITERAL_ERROR_POL9);
+    break;
   case EXPR_MODULUS_MUST_BE_PRIME_EXP:
     copyStr(&ptrOut, LITERAL_ERROR_POL10);
     break;

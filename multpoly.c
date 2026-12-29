@@ -256,7 +256,11 @@ static inline bool isFactorEqualToZero(const int* pResult, int nbrLimbs, int nbr
       checkLimbForNbrLimbs2(4)
       checkLimbForNbrLimbs2(3)
       checkLimbForNbrLimbs2(2)
-        /* No break */
+      if (*ptrResult != 0)
+      {
+        return false;
+      }
+      break;
     default:     // length equals to 1.
       if (*ptrResult != 0)
       {
@@ -284,7 +288,11 @@ static inline bool isFactorEqualToZero(const int* pResult, int nbrLimbs, int nbr
       checkLimbForNbrLimbsNot2(4)
       checkLimbForNbrLimbsNot2(3)
       checkLimbForNbrLimbsNot2(2)
-        /* No break */
+      if (((*(ptrResult - 1) - 1) | *ptrResult) != 0)
+      {
+        return false;
+      }
+      break;
     default:     // length equals to 1.
       if (((*(ptrResult - 1) - 1) | *ptrResult) != 0)
       {
