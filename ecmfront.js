@@ -323,8 +323,8 @@ function performWork(n, valueText)
   let param;
   let intervalId;
   app = n;
-  let charNull = String.fromCharCode(0);
-  let charSeparator = String.fromCharCode(1);
+  let charNull = String.fromCodePoint(0);
+  let charSeparator = String.fromCodePoint(1);
   let helphelp = get("helphelp");
   hide("sharediv");
   showResult = true;

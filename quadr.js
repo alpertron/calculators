@@ -104,7 +104,7 @@ function dowork(n)
   hide("help");
   show("result");
   let missing = "";
-  let zero = String.fromCharCode(0);
+  let zero = String.fromCodePoint(0);
   if (coefAText === "")
   {
     missing = "<var>a</var>";

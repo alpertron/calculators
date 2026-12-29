@@ -120,7 +120,7 @@ function dowork()
   get("stop").disabled = false;
   res.innerHTML = get("solving").textContent;
   let flags = 16*(config.charCodeAt(6)-0x30);
-  param = digits + "," + flags + "," + quadrText + String.fromCharCode(0) + linText + String.fromCharCode(0) + constText +String.fromCharCode(0) + modText + String.fromCharCode(0);
+  param = digits + "," + flags + "," + quadrText + String.fromCodePoint(0) + linText + String.fromCodePoint(0) + constText +String.fromCodePoint(0) + modText + String.fromCodePoint(0);
   callWorker(param);
 }
 

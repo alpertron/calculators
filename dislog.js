@@ -112,8 +112,8 @@ function dowork(n)
   dlog.disabled = true;
   stop.disabled = false;
   result.innerHTML = get("solving").innerHTML;
-  const param = digits + "," + app + "," + baseText + String.fromCharCode(0) + powText +
-  String.fromCharCode(0) + modText + String.fromCharCode(0);
+  const param = digits + "," + app + "," + baseText + String.fromCodePoint(0) + powText +
+  String.fromCodePoint(0) + modText + String.fromCodePoint(0);
   callWorker(param);
 }
 

@@ -104,8 +104,8 @@ function dowork(n)
   }
   enableButtons(true);
   res.innerHTML = get("factoring").innerHTML;
-  let param = digits + "," + app + "," + modText + String.fromCharCode(0) + polyText +
-  String.fromCharCode(0);
+  let param = digits + "," + app + "," + modText + String.fromCodePoint(0) + polyText +
+  String.fromCodePoint(0);
   if (!fileContents)
   {
     workerParam = param;

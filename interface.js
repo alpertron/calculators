@@ -238,10 +238,10 @@ function performCalc(from)
   {         // Continued fractions.
     options += get("converg").checked? 32: 0;
   }
-  param += digits + "," + options + "," + valueA + String.fromCharCode(0);
+  param += digits + "," + options + "," + valueA + String.fromCodePoint(0);
   if ((app === 4) || (app === 5))
   {         // Continued fractions.
-    param += valueB + String.fromCharCode(0) + valueC + String.fromCharCode(0);
+    param += valueB + String.fromCodePoint(0) + valueC + String.fromCodePoint(0);
   }
   else
   {
@@ -339,7 +339,7 @@ function startUp()
           res.innerHTML = get("computing").textContent;
         }
         let flags = app + 256*(config.codePointAt(6)-48);
-        param = digits + "," + flags + "," + input + String.fromCharCode(0);
+        param = digits + "," + flags + "," + input + String.fromCodePoint(0);
         styleButtons("none", "inline");  // Enable "stop" button
         callWorker(param);
       }

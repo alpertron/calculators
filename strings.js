@@ -36,7 +36,7 @@ function ptrToString(ptr)
       {
         t = ((t-192)<<6) + HEAPU8[ptr++] - 128;
       }
-      str += String.fromCharCode(t);
+      str += String.fromCodePoint(t);
     }
     outString += str;
     str = "";

@@ -178,8 +178,8 @@ function useBlockly(callback)
       itemNbr = 65;
       continue;
     }
-    ecmToolbar += "{" + String.fromCharCode(groupNbr, itemNbr);
-    destArray.type = String.fromCharCode(groupNbr, itemNbr);
+    ecmToolbar += "{" + String.fromCodePoint(groupNbr, itemNbr);
+    destArray.type = String.fromCodePoint(groupNbr, itemNbr);
     if (message.startsWith("concat"))
     {
       const div = get("options");

@@ -134,7 +134,7 @@ function dowork(n)
   }
   styleButtons("none", "inline");  // Enable "more" and "stop" buttons
   res.innerHTML = get("factoring").innerHTML;
-  let param = digits + "," + app + "," + valueText + String.fromCharCode(0);
+  let param = digits + "," + app + "," + valueText + String.fromCodePoint(0);
   callWorker(param);
 }
 

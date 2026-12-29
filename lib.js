@@ -6,7 +6,7 @@ mergeInto(LibraryManager.library,
     function pointerStringify(offset)
     {
       let charCache = new Array(128);  // Preallocate the cache for the common single byte chars
-      let charFromCodePt = String.fromCodePoint || String.fromCharCode;
+      let charFromCodePt = String.fromCodePoint;
       let result = [];
     
       let codePt, byte1;
@@ -51,7 +51,7 @@ mergeInto(LibraryManager.library,
     function pointerStringify(offset)
     {
       let charCache = new Array(128);  // Preallocate the cache for the common single byte chars
-      let charFromCodePt = String.fromCodePoint || String.fromCharCode;
+      let charFromCodePt = String.fromCodePoint;
       let result = [];
     
       let codePt, byte1;
