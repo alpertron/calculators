@@ -76,6 +76,9 @@ void textError(char **pptrOutput, enum eExprErr rc)
   case EXPR_CANNOT_PARSE_EXPRESSION:
     copyStr(&ptrOut, LITERAL_TEXT_ERROR15);
     break;
+  case EXPR_BASE_MUST_BE_POSITIVE:
+    copyStr(&ptrOut, LITERAL_TEXT_ERROR16);
+    break;
   default:
     break;
   }

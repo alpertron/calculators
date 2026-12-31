@@ -70,6 +70,17 @@ echo -e "\n\n**** ECM ****" >> coverage.out
 ./ecm "x=23;x=x+1;23;x+2" >> coverage.out
 ./ecm "x=23;x=x+1;x+;x+*" >> coverage.out
 ./ecm "x=1;x=x+1;x<10000;x;sumdigits(x,10) == sumdigits(concatfact(2,x),10) and not isprime(x)" >> coverage.out
+./ecm "x=1;x=x+1;x<5;Ans+2" >> coverage.out
+./ecm "2>3 AND Modpow(5,6,7) > 3 AND gcd(10,20,30)==6" >> coverage.out
+./ecm "2<3 OR Modpow(5,6,7) > 3 OR gcd(10,20,30)==6" >> coverage.out
+./ecm "iroot(x,x)" >> coverage.out
+./ecm "iroot(-240,2)" >> coverage.out
+./ecm "sqrt(-240)" >> coverage.out
+./ecm "sqrt(-240,2)" >> coverage.out
+./ecm "random(23, 45) >= 23" >> coverage.out
+./ecm "random(23, 45) < 45" >> coverage.out
+./ecm "iroot(240,35656463666) + 2*iroot(-443, 7564785267432565) + 4*iroot(-240,3)" >> coverage.out
+./ecm "abs(8) + abs(-3) + 2*sign(3) + 4*sign(-5) + 6*sign(0)" >> coverage.out
 ./ecm "Modpow(32,1,9410917470681307814700409503841379824884398201229727104530371249321432053727869645683211883124351361922770493757)" >> coverage.out
 ./ecm "ModPow(-1,2,2^372-177)" >> coverage.out
 ./ecm "Modpow(32,1,12345678922)" >> coverage.out

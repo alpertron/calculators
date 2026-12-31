@@ -129,6 +129,7 @@ LITERAL_TEXT_ERROR12 "MCD de los argumentos no es 1"
 LITERAL_TEXT_ERROR13 "$1?1+?La expresión $1d?? debe incluir la variable $2v y/o el contador $3v"
 LITERAL_TEXT_ERROR14 "La expresión no debe incluir variables"
 LITERAL_TEXT_ERROR15 "Error interno: no se puede analizar la expresión"
+LITERAL_TEXT_ERROR16 "La base debe ser positiva"
 
 factor
 LITERAL_CUNNINGHAM1 "Obteniendo los factores primitivos conocidos del servidor Web."

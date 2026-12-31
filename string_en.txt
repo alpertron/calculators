@@ -129,6 +129,7 @@ LITERAL_TEXT_ERROR12 "GCD of arguments is not 1"
 LITERAL_TEXT_ERROR13 "$1?0?It??$1?1+?Expression #$1d?? must include the variable $2v and/or the counter $3v"
 LITERAL_TEXT_ERROR14 "The expression must not include variables"
 LITERAL_TEXT_ERROR15 "Internal error: cannot parse expression"
+LITERAL_TEXT_ERROR16 "The base must be positive"
 
 factor
 LITERAL_CUNNINGHAM1 "Requesting known primitive factors from Web server."

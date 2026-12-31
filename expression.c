@@ -84,9 +84,9 @@ const struct sFuncOperExpr stFuncOperIntExpr[] =
   {NULL, 0, 0},
   // Fourth section: binary operators.
   {"**", OPER_POWER, 1}, // This must be located before multiplication operator.
-  {"XOR", OPER_XOR, 8},
-  {"OR", OPER_OR, -8},
-  {"AND", OPER_AND, -8},
+  {"XOR", OPER_XOR, 9},
+  {"OR", OPER_OR, 9},
+  {"AND", OPER_AND, 8},
   {"==", OPER_EQUAL, 6},
   {"!=", OPER_NOT_EQUAL, 6},
   {"<<", OPER_SHL, 5},
@@ -326,8 +326,7 @@ enum eExprErr ComputeExpression(const char *ptrStartRPN, BigInteger *ExpressionR
     else
     {
       char* ptrStartRpnBuffer;
-      retcode = convertToRPN(ptrStartRPN,
-        &ptrStartRpnBuffer, false);
+      retcode = convertToRPN(ptrStartRPN, &ptrStartRpnBuffer, false);
       ptrRPNbuffer = (const char*)ptrStartRpnBuffer;
     }
     if (retcode != EXPR_OK)
