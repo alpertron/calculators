@@ -31,7 +31,7 @@ int stamp(void);
 void databack(const char *data);
 
 #define STACK_OPER_SIZE             100
-#define EXPR_STACK_SIZE           5000
+#define EXPR_STACK_SIZE            5000
 
 #define ONE_PARM                     (1 * 0x100)
 #define TWO_PARMS                    (2 * 0x100)
@@ -108,7 +108,6 @@ enum eExprErr
   EXPR_VAR_IN_EXPRESSION,
   EXPR_ARGUMENT_MUST_BE_CONSTANT,
   EXPR_CANNOT_PARSE_EXPRESSION,
-  EXPR_SHORT_CIRCUIT,
   EXPR_OK = 0,
   EXPR_NOT_FOUND,
 };

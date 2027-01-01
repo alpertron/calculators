@@ -32,7 +32,8 @@ static char RPNbuffer[1000000];
 static bool forceMultiplication;
 static short stackOper[STACK_OPER_SIZE];
 static char stackArgumNbrPriority[STACK_OPER_SIZE];  // For functions: argument number
-                                                     // For operators: priority.
+                                                     // For operators: priority
+static char* stackLocation[STACK_OPER_SIZE];
 static int stackOperIndex;
 static int exponOperatorCounter;
 static bool prevTokenIsNumber;
@@ -87,6 +88,20 @@ static bool isFunc(const char** ppcInput, const struct sFuncOperExpr** ppstFuncO
     pstFuncOperExpr++;
   }
   return false;            // Function or operator name not found.
+}
+
+static void updateJmpLocation(const char* ptrOutput)
+{
+  char* ptrJmpLocation = stackLocation[stackOperIndex];
+  if (ptrJmpLocation != NULL)
+  {  // Get the distance between the infix operator and the next byte to the postfix operator (OR, AND).
+    size_t delta = ptrOutput - ptrJmpLocation;
+    *ptrJmpLocation = (char)delta;
+    *(ptrJmpLocation + 1) = (char)(delta >> 8);
+    *(ptrJmpLocation + 2) = (char)(delta >> 16);
+    *(ptrJmpLocation + 3) = (char)(delta >> 24);
+    stackLocation[stackOperIndex] = NULL;
+  }
 }
 
 static BigInteger value;
@@ -306,16 +321,16 @@ static enum eExprErr processClosingParenOrComma(char** ppOutput, char c,
   enum eParseExpr eParseExpr)
 {
   char* ptrOutput = *ppOutput;
-  char s = '\0'; // Assume parenthesis mismatch.
+  char operFromStack = '\0'; // Assume parenthesis mismatch.
   while (stackOperIndex > 0)
   {      // Send operators to output.
     stackOperIndex--;
-    s = (char)stackOper[stackOperIndex];
-    if (s == OPER_PAREN)
+    operFromStack = (char)stackOper[stackOperIndex];
+    if (operFromStack == OPER_PAREN)
     {    // Operator on stack has less precedence.
       break;
     }
-    if (s == OPER_POWER)
+    if (operFromStack == OPER_POWER)
     {
       if (eParseExpr == PARSE_EXPR_POLYNOMIAL)
       {
@@ -328,17 +343,18 @@ static enum eExprErr processClosingParenOrComma(char** ppOutput, char c,
       }
       if (eParseExpr == PARSE_EXPR_POLYNOMIAL)
       {
-        *ptrOutput = s;
+        *ptrOutput = operFromStack;
         ptrOutput++;
       }
     }
     else
     {
-      *ptrOutput = s;
+      *ptrOutput = operFromStack;
       ptrOutput++;
     }
+    updateJmpLocation(ptrOutput);
   }
-  if (s != OPER_PAREN)
+  if (operFromStack != OPER_PAREN)
   {     // Parentheses mismatch.
     return EXPR_PAREN_MISMATCH;
   }
@@ -376,7 +392,7 @@ static enum eExprErr processClosingParenOrComma(char** ppOutput, char c,
         return EXPR_TOO_MANY_ARGUMENTS;
       }
     }
-    stackOper[stackOperIndex] = s;  // Push back paren.
+    stackOper[stackOperIndex] = operFromStack;  // Push back paren.
     stackOperIndex++;
     prevTokenIsNumber = false;
   }
@@ -434,12 +450,7 @@ static enum eExprErr parsePrevTokenIsNumber(const char** ppInput, char** ppOutpu
     short oper;
     char priority;
     bool isInfix = false;
-    if (funcPresent && (pstOperatorExpr >= binaryOperExpr))
-    {
-      priority = pstOperatorExpr->priority;
-      oper = pstOperatorExpr->token;
-    }
-    else if (forceMultiplication)
+    if (!(funcPresent && (pstOperatorExpr >= binaryOperExpr)) && forceMultiplication)
     {
       priority = 2;
       oper = OPER_MULTIPLY;
@@ -456,15 +467,15 @@ static enum eExprErr parsePrevTokenIsNumber(const char** ppInput, char** ppOutpu
     }
     while (stackOperIndex > 0)
     {      // Send operators that have more precedence to output.
-      char s;
+      char operFromStack;
       stackOperIndex--;
       if (priority < stackArgumNbrPriority[stackOperIndex])
       {    // Operator on stack has less precedence.
         stackOperIndex++;
         break;
       }
-      s = (char)(stackOper[stackOperIndex]);
-      if (s == OPER_POWER)
+      operFromStack = (char)(stackOper[stackOperIndex]);
+      if (operFromStack == OPER_POWER)
       {
         if (oper == OPER_POWER)
         {  // Power is right associative and maximum precedence
@@ -482,22 +493,25 @@ static enum eExprErr parsePrevTokenIsNumber(const char** ppInput, char** ppOutpu
         }
         if (eParseExpr == PARSE_EXPR_POLYNOMIAL)
         {
-          *ptrOutput = s;
+          *ptrOutput = operFromStack;
           ptrOutput++;
         }
       }
       else
       {
-        *ptrOutput = s;
+        *ptrOutput = operFromStack;
         ptrOutput++;
       }
+      updateJmpLocation(ptrOutput);
     }
     if (isInfix)
     {
-      *ptrOutput = (char)oper + 1;       // Insert infix operator.
+      *ptrOutput = (char)oper + 1;                  // Insert infix operator to RPN buffer.
       ptrOutput++;
+      stackLocation[stackOperIndex] = ptrOutput;    // Push location onto stack.
+      ptrOutput += 4;                               // Skip delta to be written later.
     }
-    stackOper[stackOperIndex] = oper;    // Push operator onto stack.
+    stackOper[stackOperIndex] = oper;               // Push operator onto stack.
     stackArgumNbrPriority[stackOperIndex] = priority;
     stackOperIndex++;
     if (oper == OPER_POWER)
@@ -583,7 +597,7 @@ int ConvertToReversePolishNotation(const char* input, char** pptrOut,
   }
   prevTokenIsNumber = false;
   exponOperatorCounter = 0;
-  char s;
+  char operFromStack;
   char variableLetter = ' ';  // Indicate variable letter not known yet.
   stackOperIndex = 0;
   *pptrOut = ptrOutput;
@@ -777,8 +791,8 @@ int ConvertToReversePolishNotation(const char* input, char** pptrOut,
   while (stackOperIndex > 0)
   {      // Send operators to output.
     stackOperIndex--;
-    s = (char)stackOper[stackOperIndex];
-    if (s == OPER_POWER)
+    operFromStack = (char)stackOper[stackOperIndex];
+    if (operFromStack == OPER_POWER)
     {
       if (eParseExpr == PARSE_EXPR_POLYNOMIAL)
       {
@@ -791,19 +805,20 @@ int ConvertToReversePolishNotation(const char* input, char** pptrOut,
       }
       if (eParseExpr == PARSE_EXPR_POLYNOMIAL)
       {
-        *ptrOutput = s;
+        *ptrOutput = operFromStack;
         ptrOutput++;
       }
     }
-    else if (s == OPER_PAREN)
+    else if (operFromStack == OPER_PAREN)
     {    // Operator on stack has less precedence.
       return EXPR_PAREN_MISMATCH;
     }
     else
     {
-      *ptrOutput = s;
+      *ptrOutput = operFromStack;
       ptrOutput++;
     }
+    updateJmpLocation(ptrOutput);
   }
   *ptrOutput = '\0';   // Add RPN expression terminator.
   ptrStartExprRPNbuffer = ptrOutput + 1;

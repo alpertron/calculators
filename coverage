@@ -73,6 +73,14 @@ echo -e "\n\n**** ECM ****" >> coverage.out
 ./ecm "x=1;x=x+1;x<5;Ans+2" >> coverage.out
 ./ecm "2>3 AND Modpow(5,6,7) > 3 AND gcd(10,20,30)==6" >> coverage.out
 ./ecm "2<3 OR Modpow(5,6,7) > 3 OR gcd(10,20,30)==6" >> coverage.out
+./ecm "2<3 OR 3<4" >> coverage.out
+./ecm "(2<3 OR 3<4) + 2" >> coverage.out
+./ecm "2>3 OR 3<4" >> coverage.out
+./ecm "(2>3 OR 3<4) + 2" >> coverage.out
+./ecm "2<3 AND 3<4" >> coverage.out
+./ecm "(2<3 AND 3<4) + 2" >> coverage.out
+./ecm "2>3 AND 3<4" >> coverage.out
+./ecm "(2>3 AND 3<4) + 2" >> coverage.out
 ./ecm "iroot(x,x)" >> coverage.out
 ./ecm "iroot(-240,2)" >> coverage.out
 ./ecm "sqrt(-240)" >> coverage.out

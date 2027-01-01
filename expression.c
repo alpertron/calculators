@@ -85,8 +85,8 @@ const struct sFuncOperExpr stFuncOperIntExpr[] =
   // Fourth section: binary operators.
   {"**", OPER_POWER, 1}, // This must be located before multiplication operator.
   {"XOR", OPER_XOR, 9},
-  {"OR", OPER_OR, 9},
-  {"AND", OPER_AND, 8},
+  {"OR", OPER_OR, -9},
+  {"AND", OPER_AND, -8},
   {"==", OPER_EQUAL, 6},
   {"!=", OPER_NOT_EQUAL, 6},
   {"<<", OPER_SHL, 5},
@@ -160,26 +160,29 @@ static enum eExprErr setStackValue(const BigInteger* pValue)
   return EXPR_OK;
 }
 
-static enum eExprErr PerformGCDorLCM(char token, int stackIndexThreshold, 
-  int nbrParameters)
+static void adjustProgramOffset(bool condition, const char** pptrRPNbuffer)
+{
+  const char* ptrRPNbuffer = *pptrRPNbuffer;
+  if (condition)
+  {
+    int delta = ((int)(unsigned char)*(ptrRPNbuffer + 1)) +
+      ((int)(unsigned char)*(ptrRPNbuffer + 2)) * 0x100 +
+      ((int)(unsigned char)*(ptrRPNbuffer + 3)) * 0x10000 +
+      ((int)(unsigned char)*(ptrRPNbuffer + 4)) * 0x1000000;
+    ptrRPNbuffer += delta;
+  }
+  else
+  {      // Skip jump.
+    ptrRPNbuffer += 4;
+  }
+  *pptrRPNbuffer = ptrRPNbuffer;
+}
+
+static enum eExprErr PerformGCDorLCM(char token, int nbrParameters)
 {
   if (nbrParameters <= 0)
   {
     return EXPR_CANNOT_PARSE_EXPRESSION;
-  }
-  if (stackIndexThreshold < stackIndex)
-  {     // Delete from operand stack when binary AND/OR short-circuited.
-    for (int parmNbr = 1; parmNbr < nbrParameters; parmNbr++)
-    {
-      if (stackIndex < 0 || stackIndex >= EXPR_STACK_SIZE)
-      {
-        return EXPR_CANNOT_PARSE_EXPRESSION;
-      }
-      deleteLinkedBigInteger(exprStack[stackIndex]);
-      exprStack[stackIndex] = NULL;
-      stackIndex--;
-    }
-    return EXPR_OK;
   }
   if (getCurrentStackValue(&curStack) != EXPR_OK)
   {
@@ -209,37 +212,24 @@ static enum eExprErr PerformGCDorLCM(char token, int stackIndexThreshold,
   return EXPR_OK;
 }
 
-static void GetLastAnswer(int stackIndexThreshold)
+static void GetLastAnswer(void)
 {
   stackIndex++;
-  if (stackIndexThreshold >= stackIndex)
-  {     // Part of second operand of binary AND/OR not short-circuited.
-    if (LastAnswer.nbrLimbs == 0)
-    {
-      intToBigInteger(&curStack, 0);
-    }
-    else
-    {
-      CopyBigInt(&curStack, &LastAnswer);
-    }
+  if (LastAnswer.nbrLimbs == 0)
+  {
+    intToBigInteger(&curStack, 0);
+  }
+  else
+  {
+    CopyBigInt(&curStack, &LastAnswer);
   }
 }
 
-static enum eExprErr getParms(int nbrParms, int stackIndexThreshold)
+static enum eExprErr getParms(int nbrParms)
 {
   if (stackIndex < 0)
   {
     return EXPR_INTERNAL_ERROR;
-  }
-  if (stackIndexThreshold < stackIndex)
-  {     // Part of second operand of binary AND/OR short-circuited.
-    for (int parmNbr = 1; parmNbr < nbrParms; parmNbr++)
-    {
-      deleteLinkedBigInteger(exprStack[stackIndex]);
-      stackIndex--;
-      exprStack[stackIndex] = NULL;
-    }
-    return EXPR_SHORT_CIRCUIT;
   }
   if (nbrParms == 3)
   {
@@ -310,13 +300,9 @@ enum eExprErr ComputeExpression(const char *ptrStartRPN, BigInteger *ExpressionR
   const char* ptrRPNbuffer = ptrStartRPN;
   int len;
 #ifdef USING_BLOCKLY
-  const char* ptrRPNstartBuffer = ptrStartRPN;
   bool hexBak;
   bool doFactBak;
-  int offset;
 #endif
-  int stackIndexThreshold = DO_NOT_SHORT_CIRCUIT;
-
   if (!isInsideExpressionLoop())
   {
     if (ExpressionResult == NULL)
@@ -350,12 +336,6 @@ enum eExprErr ComputeExpression(const char *ptrStartRPN, BigInteger *ExpressionR
       len = ((int)(unsigned char)*ptrRPNbuffer * 256) +
         (int)(unsigned char)*(ptrRPNbuffer + 1);
       nbrLenBytes = len * (int)sizeof(limb);
-      if (stackIndexThreshold < stackIndex)
-      {     // Part of second operand of binary AND/OR short-circuited.
-        ptrRPNbuffer += nbrLenBytes;
-        ptrRPNbuffer += 2;
-        break;
-      }
       // Move number to compressed stack.
       if (stackIndex < 0)
       {
@@ -368,31 +348,24 @@ enum eExprErr ComputeExpression(const char *ptrStartRPN, BigInteger *ExpressionR
 
     case TOKEN_VAR:
       stackIndex++;
-      if (stackIndexThreshold >= stackIndex)
-      {     // Part of second operand of binary AND/OR not short-circuited.
-        CopyBigInt(&curStack, &valueX);
-      }
+      CopyBigInt(&curStack, &valueX);
       valueXused = true;
       break;
 
     case TOKEN_COUNTER:
       stackIndex++;
-      if (stackIndexThreshold >= stackIndex)
-      {     // Part of second operand of binary AND/OR not short-circuited.
-        intToBigInteger(&curStack, counterC);
-      }
+      intToBigInteger(&curStack, counterC);
       valueXused = true;
       break;
 
     case TOKEN_ANS:
-      GetLastAnswer(stackIndexThreshold);
+      GetLastAnswer();
       break;
 
     case TOKEN_GCD:
     case TOKEN_LCM:
       ptrRPNbuffer++;
-      retcode = PerformGCDorLCM(c, stackIndexThreshold,
-        (int)(unsigned char)*ptrRPNbuffer);
+      retcode = PerformGCDorLCM(c, (int)(unsigned char)*ptrRPNbuffer);
       if (retcode != EXPR_OK)
       {
         return retcode;
@@ -400,11 +373,7 @@ enum eExprErr ComputeExpression(const char *ptrStartRPN, BigInteger *ExpressionR
       break;
 
     case TOKEN_JACOBI:
-      retcode = getParms(2, stackIndexThreshold);
-      if (retcode == EXPR_SHORT_CIRCUIT)
-      {
-        break;
-      }
+      retcode = getParms(2);
       if (retcode != EXPR_OK)
       {
         return retcode;
@@ -414,11 +383,7 @@ enum eExprErr ComputeExpression(const char *ptrStartRPN, BigInteger *ExpressionR
       break;
 
     case TOKEN_IROOT:
-      retcode = getParms(2, stackIndexThreshold);
-      if (retcode == EXPR_SHORT_CIRCUIT)
-      {
-        break;
-      }
+      retcode = getParms(2);
       if (retcode != EXPR_OK)
       {
         return retcode;
@@ -462,11 +427,7 @@ enum eExprErr ComputeExpression(const char *ptrStartRPN, BigInteger *ExpressionR
       break;
 
     case TOKEN_ABS:
-      retcode = getParms(1, stackIndexThreshold);
-      if (retcode == EXPR_SHORT_CIRCUIT)
-      {
-        break;
-      }
+      retcode = getParms(1);
       if (retcode != EXPR_OK)
       {
         return retcode;
@@ -476,11 +437,7 @@ enum eExprErr ComputeExpression(const char *ptrStartRPN, BigInteger *ExpressionR
 
     case TOKEN_SGN:
     case TOKEN_SGN1:
-      retcode = getParms(1, stackIndexThreshold);
-      if (retcode == EXPR_SHORT_CIRCUIT)
-      {
-        break;
-      }
+      retcode = getParms(1);
       if (retcode != EXPR_OK)
       {
         return retcode;
@@ -493,11 +450,7 @@ enum eExprErr ComputeExpression(const char *ptrStartRPN, BigInteger *ExpressionR
       break;
 
     case TOKEN_SQRT:
-      retcode = getParms(1, stackIndexThreshold);
-      if (retcode == EXPR_SHORT_CIRCUIT)
-      {
-        break;
-      }
+      retcode = getParms(1);
       if (retcode != EXPR_OK)
       {
         return retcode;
@@ -512,11 +465,7 @@ enum eExprErr ComputeExpression(const char *ptrStartRPN, BigInteger *ExpressionR
       break;
 
     case TOKEN_FLOORDIV:
-      retcode = getParms(2, stackIndexThreshold);
-      if (retcode == EXPR_SHORT_CIRCUIT)
-      {
-        break;
-      }
+      retcode = getParms(2);
       if (retcode != EXPR_OK)
       {
         return retcode;
@@ -525,11 +474,7 @@ enum eExprErr ComputeExpression(const char *ptrStartRPN, BigInteger *ExpressionR
       break;
 
     case TOKEN_MOD:
-      retcode = getParms(2, stackIndexThreshold);
-      if (retcode == EXPR_SHORT_CIRCUIT)
-      {
-        break;
-      }
+      retcode = getParms(2);
       if (retcode != EXPR_OK)
       {
         return retcode;
@@ -542,11 +487,7 @@ enum eExprErr ComputeExpression(const char *ptrStartRPN, BigInteger *ExpressionR
       break;
 
     case TOKEN_MODPOW:
-      retcode = getParms(3, stackIndexThreshold);
-      if (retcode == EXPR_SHORT_CIRCUIT)
-      {
-        break;
-      }
+      retcode = getParms(3);
       if (retcode != EXPR_OK)
       {
         return retcode;
@@ -559,11 +500,7 @@ enum eExprErr ComputeExpression(const char *ptrStartRPN, BigInteger *ExpressionR
       break;
 
     case TOKEN_MODINV:
-      retcode = getParms(2, stackIndexThreshold);
-      if (retcode == EXPR_SHORT_CIRCUIT)
-      {
-        break;
-      }
+      retcode = getParms(2);
       if (retcode != EXPR_OK)
       {
         return retcode;
@@ -576,11 +513,7 @@ enum eExprErr ComputeExpression(const char *ptrStartRPN, BigInteger *ExpressionR
       break;
 
     case TOKEN_MODDIV:
-      retcode = getParms(3, stackIndexThreshold);
-      if (retcode == EXPR_SHORT_CIRCUIT)
-      {
-        break;
-      }
+      retcode = getParms(3);
       if (retcode != EXPR_OK)
       {
         return retcode;
@@ -594,11 +527,7 @@ enum eExprErr ComputeExpression(const char *ptrStartRPN, BigInteger *ExpressionR
 
 #ifdef FACTORIZATION_FUNCTIONS
     case TOKEN_TOTIENT:
-      retcode = getParms(1, stackIndexThreshold);
-      if (retcode == EXPR_SHORT_CIRCUIT)
-      {
-        break;
-      }
+      retcode = getParms(1);
       if (retcode != EXPR_OK)
       {
         return retcode;
@@ -611,11 +540,7 @@ enum eExprErr ComputeExpression(const char *ptrStartRPN, BigInteger *ExpressionR
       break;
 
     case TOKEN_NUMDIVS:
-      retcode = getParms(1, stackIndexThreshold);
-      if (retcode == EXPR_SHORT_CIRCUIT)
-      {
-        break;
-      }
+      retcode = getParms(1);
       if (retcode != EXPR_OK)
       {
         return retcode;
@@ -628,11 +553,7 @@ enum eExprErr ComputeExpression(const char *ptrStartRPN, BigInteger *ExpressionR
       break;
 
     case TOKEN_SUMDIVS:
-      retcode = getParms(1, stackIndexThreshold);
-      if (retcode == EXPR_SHORT_CIRCUIT)
-      {
-        break;
-      }
+      retcode = getParms(1);
       if (retcode != EXPR_OK)
       {
         return retcode;
@@ -645,11 +566,7 @@ enum eExprErr ComputeExpression(const char *ptrStartRPN, BigInteger *ExpressionR
       break;
 
     case TOKEN_MINFACT:
-      retcode = getParms(1, stackIndexThreshold);
-      if (retcode == EXPR_SHORT_CIRCUIT)
-      {
-        break;
-      }
+      retcode = getParms(1);
       if (retcode != EXPR_OK)
       {
         return retcode;
@@ -662,11 +579,7 @@ enum eExprErr ComputeExpression(const char *ptrStartRPN, BigInteger *ExpressionR
       break;
 
     case TOKEN_MAXFACT:
-      retcode = getParms(1, stackIndexThreshold);
-      if (retcode == EXPR_SHORT_CIRCUIT)
-      {
-        break;
-      }
+      retcode = getParms(1);
       if (retcode != EXPR_OK)
       {
         return retcode;
@@ -679,11 +592,7 @@ enum eExprErr ComputeExpression(const char *ptrStartRPN, BigInteger *ExpressionR
       break;
 
     case TOKEN_NUMFACT:
-      retcode = getParms(1, stackIndexThreshold);
-      if (retcode == EXPR_SHORT_CIRCUIT)
-      {
-        break;
-      }
+      retcode = getParms(1);
       if (retcode != EXPR_OK)
       {
         return retcode;
@@ -696,11 +605,7 @@ enum eExprErr ComputeExpression(const char *ptrStartRPN, BigInteger *ExpressionR
       break;
 
     case TOKEN_CONCATFACT:
-      retcode = getParms(2, stackIndexThreshold);
-      if (retcode == EXPR_SHORT_CIRCUIT)
-      {
-        break;
-      }
+      retcode = getParms(2);
       if (retcode != EXPR_OK)
       {
         return retcode;
@@ -714,11 +619,7 @@ enum eExprErr ComputeExpression(const char *ptrStartRPN, BigInteger *ExpressionR
 #endif
 
     case TOKEN_SUMDIGITS:
-      retcode = getParms(2, stackIndexThreshold);
-      if (retcode == EXPR_SHORT_CIRCUIT)
-      {
-        break;
-      }
+      retcode = getParms(2);
       if (retcode != EXPR_OK)
       {
         return retcode;
@@ -731,11 +632,7 @@ enum eExprErr ComputeExpression(const char *ptrStartRPN, BigInteger *ExpressionR
       break;
 
     case TOKEN_RANDOM:
-      retcode = getParms(2, stackIndexThreshold);
-      if (retcode == EXPR_SHORT_CIRCUIT)
-      {
-        break;
-      }
+      retcode = getParms(2);
       if (retcode != EXPR_OK)
       {
         return retcode;
@@ -749,11 +646,7 @@ enum eExprErr ComputeExpression(const char *ptrStartRPN, BigInteger *ExpressionR
       break;
 
     case TOKEN_NUMDIGITS:
-      retcode = getParms(2, stackIndexThreshold);
-      if (retcode == EXPR_SHORT_CIRCUIT)
-      {
-        break;
-      }
+      retcode = getParms(2);
       if (retcode != EXPR_OK)
       {
         return retcode;
@@ -766,11 +659,7 @@ enum eExprErr ComputeExpression(const char *ptrStartRPN, BigInteger *ExpressionR
       break;
 
     case TOKEN_REVDIGITS:
-      retcode = getParms(2, stackIndexThreshold);
-      if (retcode == EXPR_SHORT_CIRCUIT)
-      {
-        break;
-      }
+      retcode = getParms(2);
       if (retcode != EXPR_OK)
       {
         return retcode;
@@ -783,11 +672,7 @@ enum eExprErr ComputeExpression(const char *ptrStartRPN, BigInteger *ExpressionR
       break;
 
     case TOKEN_ISPRIME:
-      retcode = getParms(1, stackIndexThreshold);
-      if (retcode == EXPR_SHORT_CIRCUIT)
-      {
-        break;
-      }
+      retcode = getParms(1);
       if (retcode != EXPR_OK)
       {
         return retcode;
@@ -807,11 +692,7 @@ enum eExprErr ComputeExpression(const char *ptrStartRPN, BigInteger *ExpressionR
       break;
 
     case TOKEN_F:
-      retcode = getParms(1, stackIndexThreshold);
-      if (retcode == EXPR_SHORT_CIRCUIT)
-      {
-        break;
-      }
+      retcode = getParms(1);
       if (retcode != EXPR_OK)
       {
         return retcode;
@@ -824,11 +705,7 @@ enum eExprErr ComputeExpression(const char *ptrStartRPN, BigInteger *ExpressionR
       break;
 
     case TOKEN_L:
-      retcode = getParms(1, stackIndexThreshold);
-      if (retcode == EXPR_SHORT_CIRCUIT)
-      {
-        break;
-      }
+      retcode = getParms(1);
       if (retcode != EXPR_OK)
       {
         return retcode;
@@ -841,11 +718,7 @@ enum eExprErr ComputeExpression(const char *ptrStartRPN, BigInteger *ExpressionR
       break;
 
     case TOKEN_P:
-      retcode = getParms(1, stackIndexThreshold);
-      if (retcode == EXPR_SHORT_CIRCUIT)
-      {
-        break;
-      }
+      retcode = getParms(1);
       if (retcode != EXPR_OK)
       {
         return retcode;
@@ -858,11 +731,7 @@ enum eExprErr ComputeExpression(const char *ptrStartRPN, BigInteger *ExpressionR
       break;
 
     case TOKEN_N:
-      retcode = getParms(1, stackIndexThreshold);
-      if (retcode == EXPR_SHORT_CIRCUIT)
-      {
-        break;
-      }
+      retcode = getParms(1);
       if (retcode != EXPR_OK)
       {
         return retcode;
@@ -875,11 +744,7 @@ enum eExprErr ComputeExpression(const char *ptrStartRPN, BigInteger *ExpressionR
       break;
 
     case TOKEN_B:
-      retcode = getParms(1, stackIndexThreshold);
-      if (retcode == EXPR_SHORT_CIRCUIT)
-      {
-        break;
-      }
+      retcode = getParms(1);
       if (retcode != EXPR_OK)
       {
         return retcode;
@@ -892,11 +757,7 @@ enum eExprErr ComputeExpression(const char *ptrStartRPN, BigInteger *ExpressionR
       break;
 
     case TOKEN_FACTORIAL:
-      retcode = getParms(2, stackIndexThreshold);
-      if (retcode == EXPR_SHORT_CIRCUIT)
-      {
-        break;
-      }
+      retcode = getParms(2);
       if (retcode != EXPR_OK)
       {
         return retcode;
@@ -913,11 +774,7 @@ enum eExprErr ComputeExpression(const char *ptrStartRPN, BigInteger *ExpressionR
       break;
 
     case TOKEN_PRIMORIAL:
-      retcode = getParms(1, stackIndexThreshold);
-      if (retcode == EXPR_SHORT_CIRCUIT)
-      {
-        break;
-      }
+      retcode = getParms(1);
       if (retcode != EXPR_OK)
       {
         return retcode;
@@ -938,11 +795,7 @@ enum eExprErr ComputeExpression(const char *ptrStartRPN, BigInteger *ExpressionR
       break;
 
     case OPER_ADD:
-      retcode = getParms(2, stackIndexThreshold);
-      if (retcode == EXPR_SHORT_CIRCUIT)
-      {
-        break;
-      }
+      retcode = getParms(2);
       if (retcode != EXPR_OK)
       {
         return retcode;
@@ -951,11 +804,7 @@ enum eExprErr ComputeExpression(const char *ptrStartRPN, BigInteger *ExpressionR
       break;
 
     case OPER_SUBT:
-      retcode = getParms(2, stackIndexThreshold);
-      if (retcode == EXPR_SHORT_CIRCUIT)
-      {
-        break;
-      }
+      retcode = getParms(2);
       if (retcode != EXPR_OK)
       {
         return retcode;
@@ -964,11 +813,7 @@ enum eExprErr ComputeExpression(const char *ptrStartRPN, BigInteger *ExpressionR
       break;
 
     case OPER_UNARY_MINUS:
-      retcode = getParms(1, stackIndexThreshold);
-      if (retcode == EXPR_SHORT_CIRCUIT)
-      {
-        break;
-      }
+      retcode = getParms(1);
       if (retcode != EXPR_OK)
       {
         return retcode;
@@ -977,11 +822,7 @@ enum eExprErr ComputeExpression(const char *ptrStartRPN, BigInteger *ExpressionR
       break;
 
     case OPER_DIVIDE:
-      retcode = getParms(2, stackIndexThreshold);
-      if (retcode == EXPR_SHORT_CIRCUIT)
-      {
-        break;
-      }
+      retcode = getParms(2);
       if (retcode != EXPR_OK)
       {
         return retcode;
@@ -994,11 +835,7 @@ enum eExprErr ComputeExpression(const char *ptrStartRPN, BigInteger *ExpressionR
       break;
 
     case OPER_MULTIPLY:
-      retcode = getParms(2, stackIndexThreshold);
-      if (retcode == EXPR_SHORT_CIRCUIT)
-      {
-        break;
-      }
+      retcode = getParms(2);
       if (retcode != EXPR_OK)
       {
         return retcode;
@@ -1011,11 +848,7 @@ enum eExprErr ComputeExpression(const char *ptrStartRPN, BigInteger *ExpressionR
       break;
 
     case OPER_REMAINDER:
-      retcode = getParms(2, stackIndexThreshold);
-      if (retcode == EXPR_SHORT_CIRCUIT)
-      {
-        break;
-      }
+      retcode = getParms(2);
       if (retcode != EXPR_OK)
       {
         return retcode;
@@ -1028,11 +861,7 @@ enum eExprErr ComputeExpression(const char *ptrStartRPN, BigInteger *ExpressionR
       break;
     case TOKEN_END_EXPON:
     case OPER_POWER:       // Coming here from Blockly.
-      retcode = getParms(2, stackIndexThreshold);
-      if (retcode == EXPR_SHORT_CIRCUIT)
-      {
-        break;
-      }
+      retcode = getParms(2);
       if (retcode != EXPR_OK)
       {
         return retcode;
@@ -1046,11 +875,7 @@ enum eExprErr ComputeExpression(const char *ptrStartRPN, BigInteger *ExpressionR
       break;
 
     case OPER_EQUAL:
-      retcode = getParms(2, stackIndexThreshold);
-      if (retcode == EXPR_SHORT_CIRCUIT)
-      {
-        break;
-      }
+      retcode = getParms(2);
       if (retcode != EXPR_OK)
       {
         return retcode;
@@ -1059,11 +884,7 @@ enum eExprErr ComputeExpression(const char *ptrStartRPN, BigInteger *ExpressionR
         (BigIntEqual(&curStack, &curStack2) ? -1 : 0));
       break;
     case OPER_NOT_EQUAL:
-      retcode = getParms(2, stackIndexThreshold);
-      if (retcode == EXPR_SHORT_CIRCUIT)
-      {
-        break;
-      }
+      retcode = getParms(2);
       if (retcode != EXPR_OK)
       {
         return retcode;
@@ -1073,11 +894,7 @@ enum eExprErr ComputeExpression(const char *ptrStartRPN, BigInteger *ExpressionR
       break;
 
     case OPER_GREATER:
-      retcode = getParms(2, stackIndexThreshold);
-      if (retcode == EXPR_SHORT_CIRCUIT)
-      {
-        break;
-      }
+      retcode = getParms(2);
       if (retcode != EXPR_OK)
       {
         return retcode;
@@ -1087,11 +904,7 @@ enum eExprErr ComputeExpression(const char *ptrStartRPN, BigInteger *ExpressionR
       break;
 
     case OPER_NOT_GREATER:
-      retcode = getParms(2, stackIndexThreshold);
-      if (retcode == EXPR_SHORT_CIRCUIT)
-      {
-        break;
-      }
+      retcode = getParms(2);
       if (retcode != EXPR_OK)
       {
         return retcode;
@@ -1101,11 +914,7 @@ enum eExprErr ComputeExpression(const char *ptrStartRPN, BigInteger *ExpressionR
       break;
 
     case OPER_LESS:
-      retcode = getParms(2, stackIndexThreshold);
-      if (retcode == EXPR_SHORT_CIRCUIT)
-      {
-        break;
-      }
+      retcode = getParms(2);
       if (retcode != EXPR_OK)
       {
         return retcode;
@@ -1115,11 +924,7 @@ enum eExprErr ComputeExpression(const char *ptrStartRPN, BigInteger *ExpressionR
       break;
 
     case OPER_NOT_LESS:
-      retcode = getParms(2, stackIndexThreshold);
-      if (retcode == EXPR_SHORT_CIRCUIT)
-      {
-        break;
-      }
+      retcode = getParms(2);
       if (retcode != EXPR_OK)
       {
         return retcode;
@@ -1129,11 +934,7 @@ enum eExprErr ComputeExpression(const char *ptrStartRPN, BigInteger *ExpressionR
       break;
 
     case OPER_SHL:
-      retcode = getParms(2, stackIndexThreshold);
-      if (retcode == EXPR_SHORT_CIRCUIT)
-      {
-        break;
-      }
+      retcode = getParms(2);
       if (retcode != EXPR_OK)
       {
         return retcode;
@@ -1147,11 +948,7 @@ enum eExprErr ComputeExpression(const char *ptrStartRPN, BigInteger *ExpressionR
       break;
 
     case OPER_SHR:
-      retcode = getParms(2, stackIndexThreshold);
-      if (retcode == EXPR_SHORT_CIRCUIT)
-      {
-        break;
-      }
+      retcode = getParms(2);
       if (retcode != EXPR_OK)
       {
         return retcode;
@@ -1166,11 +963,7 @@ enum eExprErr ComputeExpression(const char *ptrStartRPN, BigInteger *ExpressionR
       break;
 
     case OPER_NOT:    // Perform binary NOT as result <- -1 - argument.
-      retcode = getParms(1, stackIndexThreshold);
-      if (retcode == EXPR_SHORT_CIRCUIT)
-      {
-        break;
-      }
+      retcode = getParms(1);
       if (retcode != EXPR_OK)
       {
         return retcode;
@@ -1180,93 +973,44 @@ enum eExprErr ComputeExpression(const char *ptrStartRPN, BigInteger *ExpressionR
       break;
 
     case OPER_INFIX_AND:
-      retcode = getParms(1, stackIndexThreshold);
-      if (retcode == EXPR_SHORT_CIRCUIT)
+      if (stackIndex < 0)
       {
-        break;
-      }
-      if (retcode != EXPR_OK)
-      {
-        return retcode;
+        return EXPR_CANNOT_PARSE_EXPRESSION;
       }
       // If value in stack is zero, do not compute second operand.
-      if (BigIntIsZero(&curStack))
-      {   // Result of AND is zero. Ignore all component of second operand.
-        stackIndexThreshold = stackIndex;
-      }
+      adjustProgramOffset(linkedBigIntIsZero(exprStack[stackIndex]), &ptrRPNbuffer);
       break;
 
     case OPER_AND:    // Perform binary AND.
-      if ((stackIndexThreshold + 1) == stackIndex)
+      retcode = getParms(2);
+      if (retcode != EXPR_OK)
       {
-        stackIndex--;
-        stackIndexThreshold = DO_NOT_SHORT_CIRCUIT;
-        break;
-      }
-      if (getCurrentStackValue(&curStack2) != EXPR_OK)
-      {
-        return EXPR_CANNOT_PARSE_EXPRESSION;
-      }
-      stackIndex--;
-      if (stackIndexThreshold < stackIndex)
-      {     // Part of second operand of binary AND/OR short-circuited.
-        break;
-      }
-      if (getCurrentStackValue(&curStack) != EXPR_OK)
-      {
-        return EXPR_CANNOT_PARSE_EXPRESSION;
+        return retcode;
       }
       BigIntAnd(&curStack, &curStack2, &curStack3);
       CopyBigInt(&curStack, &curStack3);
       break;
 
     case OPER_INFIX_OR:
-      retcode = getParms(1, stackIndexThreshold);
-      if (retcode == EXPR_SHORT_CIRCUIT)
+      if (stackIndex < 0)
       {
-        break;
-      }
-      if (retcode != EXPR_OK)
-      {
-        return retcode;
+        return EXPR_CANNOT_PARSE_EXPRESSION;
       }
       // If value in stack is -1, do not compute second operand.
-      if ((curStack.sign == SIGN_NEGATIVE) && (curStack.nbrLimbs == 1) &&
-        (curStack.limbs[0].x == 1))
-      {     // Result of OR is -1. Ignore all component of second operand.
-        stackIndexThreshold = stackIndex;
-      }
+      adjustProgramOffset(linkedBigIntIsMinusOne(exprStack[stackIndex]), &ptrRPNbuffer);
       break;
 
     case OPER_OR:     // Perform binary OR.
-      if ((stackIndexThreshold + 1) == stackIndex)
+      retcode = getParms(2);
+      if (retcode != EXPR_OK)
       {
-        stackIndex--;
-        stackIndexThreshold = DO_NOT_SHORT_CIRCUIT;
-        break;
-      }
-      if (getCurrentStackValue(&curStack2) != EXPR_OK)
-      {
-        return EXPR_CANNOT_PARSE_EXPRESSION;
-      }
-      stackIndex--;
-      if (stackIndexThreshold < stackIndex)
-      {     // Part of second operand of binary AND/OR short-circuited.
-        break;
-      }
-      if (getCurrentStackValue(&curStack) != EXPR_OK)
-      {
-        return EXPR_CANNOT_PARSE_EXPRESSION;
+        return retcode;
       }
       BigIntOr(&curStack, &curStack2, &curStack3);
       CopyBigInt(&curStack, &curStack3);
       break;
     case OPER_XOR:    // Perform binary XOR.
-      retcode = getParms(2, stackIndexThreshold);
-      if (retcode == EXPR_SHORT_CIRCUIT)
-      {
-        break;
-      }
+      retcode = getParms(2);
       if (retcode != EXPR_OK)
       {
         return retcode;
@@ -1293,11 +1037,7 @@ enum eExprErr ComputeExpression(const char *ptrStartRPN, BigInteger *ExpressionR
       break;
 
     case TOKEN_JMP:
-      offset = ((int)(unsigned char)*(ptrRPNbuffer + 1)) +
-        ((int)(unsigned char)*(ptrRPNbuffer + 2)) * 0x100 +
-        ((int)(unsigned char)*(ptrRPNbuffer + 3)) * 0x10000 +
-        ((int)(unsigned char)*(ptrRPNbuffer + 4)) * 0x1000000;
-      ptrRPNbuffer = ptrRPNstartBuffer + offset - 1;
+      adjustProgramOffset(true, &ptrRPNbuffer);
       break;
 
     case TOKEN_IF:
@@ -1305,18 +1045,7 @@ enum eExprErr ComputeExpression(const char *ptrStartRPN, BigInteger *ExpressionR
       {
         return EXPR_CANNOT_PARSE_EXPRESSION;
       }
-      if (BigIntIsZero(&curStack))
-      {
-        offset = ((int)(unsigned char)*(ptrRPNbuffer + 1)) +
-          ((int)(unsigned char)*(ptrRPNbuffer + 2)) * 0x100 +
-          ((int)(unsigned char)*(ptrRPNbuffer + 3)) * 0x10000 +
-          ((int)(unsigned char)*(ptrRPNbuffer + 4)) * 0x1000000;
-        ptrRPNbuffer = ptrRPNstartBuffer + offset - 1;
-      }
-      else
-      {      // Skip jump.
-        ptrRPNbuffer += 4;
-      }
+      adjustProgramOffset(BigIntIsZero(&curStack), &ptrRPNbuffer);
       stackIndex--;
       break;
 
@@ -1361,7 +1090,7 @@ enum eExprErr ComputeExpression(const char *ptrStartRPN, BigInteger *ExpressionR
         (c != TOKEN_PRINT_HEX) && (c != TOKEN_PRINTFACT_HEX))
 #endif
       {
-        if ((stackIndexThreshold >= stackIndex) && (c != TOKEN_START_EXPON))
+        if ((c != TOKEN_START_EXPON) && (c != OPER_INFIX_OR) && (c != OPER_INFIX_AND))
         {         
           retcode = setStackValue(&curStack);
           if (retcode != EXPR_OK)

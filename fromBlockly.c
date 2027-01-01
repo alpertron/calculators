@@ -216,14 +216,11 @@ static void setJmpOffset(int offsetJmp, int offsetTarget)
 {
   if (offsetJmp >= 0)
   {
-    unsigned int shiftedTarget;
-    bufferInstr[offsetJmp] = (char)offsetTarget;
-    shiftedTarget = (unsigned int)offsetTarget >> 8;
-    bufferInstr[offsetJmp + 1] = (char)shiftedTarget;
-    shiftedTarget = (unsigned int)offsetTarget >> 16;
-    bufferInstr[offsetJmp + 2] = (char)shiftedTarget;
-    shiftedTarget = (unsigned int)offsetTarget >> 24;
-    bufferInstr[offsetJmp + 3] = (char)shiftedTarget;
+    unsigned int deltaTarget = (unsigned int)offsetTarget - (unsigned int)offsetJmp;
+    bufferInstr[offsetJmp] = (char)deltaTarget;
+    bufferInstr[offsetJmp + 1] = (char)(deltaTarget >> 8);
+    bufferInstr[offsetJmp + 2] = (char)(deltaTarget >> 16);
+    bufferInstr[offsetJmp + 3] = (char)(deltaTarget >> 24);
   }
 }
 
