@@ -167,7 +167,7 @@ do
 # echo -e "\n\n**** TESTMODMULT ****" >> coverage.out
 # ./testmodmult >> coverage.out
 lcov --capture --directory . --output-file testmodmult.info
-gcovr --merge-mode-functions=merge-use-line-min --json run-2-${var}.json
+gcovr --merge-mode-functions=merge-use-line-min --json run-3-${var}.json
 make clean || exit $?
 done
 for var in 64 32
@@ -370,7 +370,7 @@ echo -e "\n\n**** POLFACT ****" >> coverage.out
 ./polfact "n(10^6)^2" "7*x^3+2*x^2+x+56" 1 2 >> coverage.out
 ./polfact 340282366920938463942989953348216553641 "5667530654982595821816822621761574133*x^6 + 280365549666932341048626630173879303660*x^5 + 289503983726793829277601201546545569830*x^4 + 192310109207024097427027200580245797879*x^3 + 126385846793624922705849470011156284296*x^2 + 281529891788748348858486056833458826787*x^1 + 36471158667290440087181703883006630495" 0 2 >> coverage.out
 lcov --capture --directory . --output-file polfact.info
-gcovr --merge-mode-functions=merge-use-line-min --json run-3-${var}.json
+gcovr --merge-mode-functions=merge-use-line-min --json run-4-${var}.json
 make clean
 done
 for var in 64 32
@@ -386,7 +386,7 @@ echo -e "\n\n**** FSQUARES ****" >> coverage.out
 ./fsquares 27 >> coverage.out
 ./fsquares "10**200+54154255642" >> coverage.out
 lcov --capture --directory . --output-file fsquares.info
-gcovr --merge-mode-functions=merge-use-line-min --json run-4-${var}.json
+gcovr --merge-mode-functions=merge-use-line-min --json run-5-${var}.json
 make clean || exit $?
 done
 for var in 64 32
@@ -404,7 +404,7 @@ echo -e "\n\n**** TSQCUBES ****" >> coverage.out
 ./tsqcubes 27 3 >> coverage.out
 ./tsqcubes "10**200+54154255642" 3 >> coverage.out
 lcov --capture --directory . --output-file fsquares.info
-gcovr --merge-mode-functions=merge-use-line-min --json run-5-${var}.json
+gcovr --merge-mode-functions=merge-use-line-min --json run-6-${var}.json
 make clean || exit $?
 done
 for var in 64 32
@@ -418,7 +418,7 @@ echo -e "\n\n**** FCUBES ****" >> coverage.out
 ./fcubes 1892 >> coverage.out
 ./fcubes "10**200+54154255642" >> coverage.out
 lcov --capture --directory . --output-file fcubes.info
-gcovr --merge-mode-functions=merge-use-line-min --json run-6-${var}.json
+gcovr --merge-mode-functions=merge-use-line-min --json run-7-${var}.json
 make clean || exit $?
 done
 for var in 64 32
@@ -446,7 +446,7 @@ echo -e "\n\n**** DILOG ****" >> coverage.out
 ./dilog 2 2423072052501243993264420946146827775567704445631403974795865782059910895997138868504591041477045161686721589514120156854407528872534293238191243915370929191316393817347290803799772484045384031796250034137988702168947236501340945874745815103090057214238941603068924321095043916203234507326087230094326178 2644233424050979919959472773551014160896585325892159594283808864074283164412198242430622504046152302216251426005808485472118356499482789461488463475451971721075109470831515836398170407749289340517906396427118712097084818355186185714843140217934670470297724600474648108502799503321625512090834701793488115 >> coverage.out
 ./dilog 2032414569157564 1769265429188412 4503599627324003 >> coverage.out
 lcov --capture --directory . --output-file dilog.info
-gcovr --merge-mode-functions=merge-use-line-min --json run-7-${var}.json
+gcovr --merge-mode-functions=merge-use-line-min --json run-8-${var}.json
 make clean || exit $?
 done
 for var in 64 32
@@ -495,7 +495,7 @@ echo -e "\n\n**** QUAD ****" >> coverage.out
 ./quad 128 0 -128 184 -12 11612128 0 >> coverage.out
 ./quad A B C D E F 1 >> coverage.out
 lcov --capture --directory . --output-file quad.info
-gcovr --merge-mode-functions=merge-use-line-min --json run-8-${var}.json
+gcovr --merge-mode-functions=merge-use-line-min --json run-9-${var}.json
 make clean || exit $?
 done
 for var in 64 32
@@ -520,7 +520,7 @@ echo -e "\n\n**** CONTFRAC ****" >> coverage.out
 ./contfrac "random(6)" 9 A 0 1 >> coverage.out
 ./contfrac 1 2 3 1 0 >> coverage.out
 lcov --capture --directory . --output-file contfrac.info
-gcovr --merge-mode-functions=merge-use-line-min --json run-9-${var}.json
+gcovr --merge-mode-functions=merge-use-line-min --json run-10-${var}.json
 make clean || exit $?
 done
 for var in 64 32
@@ -567,7 +567,7 @@ echo -e "\n\n**** QUADMOD ****" >> coverage.out
 ./quadmod 11 11 10 121 >> coverage.out
 ./quadmod T Q R M >> coverage.out
 lcov --capture --directory . --output-file quadmod.info
-gcovr --merge-mode-functions=merge-use-line-min --json run-10-${var}.json
+gcovr --merge-mode-functions=merge-use-line-min --json run-11-${var}.json
 make clean || exit $?
 done
 for var in 64 32
@@ -604,7 +604,7 @@ echo -e "\n\n**** GAUSSIAN ****" >> coverage.out
 ./gaussian "lcm(0, 3)" 0 >> coverage.out
 ./gaussian "GCD(60+50i, 19+22i)" 0 >> coverage.out
 lcov --capture --directory . --output-file gaussian.info
-gcovr --merge-mode-functions=merge-use-line-min --json run-11-${var}.json
+gcovr --merge-mode-functions=merge-use-line-min --json run-12-${var}.json
 make clean || exit $?
 done
 for var in 64 32
@@ -617,7 +617,7 @@ echo -e "\n\n**** SUMQUAD ****" >> coverage.out
 ./sumquad 422500 >> coverage.out
 ./sumquad "422500*289" >> coverage.out
 lcov --capture --directory . --output-file sumquad.info
-gcovr --merge-mode-functions=merge-use-line-min --json run-12-${var}.json
+gcovr --merge-mode-functions=merge-use-line-min --json run-13-${var}.json
 make clean || exit $?
 done
 for var in 64 32
@@ -630,7 +630,7 @@ echo -e "\n\n**** DIVISORS ****" >> coverage.out
 ./divisors 422500 >> coverage.out
 ./divisors "422500*289*7" >> coverage.out
 lcov --capture --directory . --output-file divisors.info
-gcovr --merge-mode-functions=merge-use-line-min --json run-13-${var}.json
+gcovr --merge-mode-functions=merge-use-line-min --json run-14-${var}.json
 make clean || exit $?
 done
 for var in 64 32
@@ -640,7 +640,7 @@ echo -e "\n\n**** ISPRIME ****" >> coverage.out
 ./isprime -3 -5 -7 -9 4759 81463477561 25326001 341550071728321 1000000000000000003 >> coverage.out
 ./isprime 0 1 2 3 4 15 65537 -4294967296 >> coverage.out
 lcov --capture --directory . --output-file isprime.info
-gcovr --merge-mode-functions=merge-use-line-min --json run-14-${var}.json
+gcovr --merge-mode-functions=merge-use-line-min --json run-15-${var}.json
 make clean || exit $?
 done
 gcovr --merge-mode-functions=merge-use-line-min --add-tracefile "run-*.json" --sonarqube > coverage.xml
