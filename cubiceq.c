@@ -835,6 +835,10 @@ static void linearCoeffNotZero(int multiplicity, char currLetter, bool fromQuart
     if (ctr == 0)
     {
       showText("<var>r</var> + <var>s</var>");
+      if (fromQuartic)
+      {
+        showPlusMinusRational(&RatQuadratic);
+      }
     }
     else
     {
@@ -879,11 +883,11 @@ static void linearCoeffNotZero(int multiplicity, char currLetter, bool fromQuart
     if (fromQuartic)
     {
       showText("<p>");
-      formatString(&ptrOutput, LITERAL_FROM1, eqNbr - 2);
+      formatString(&ptrOutput, LITERAL_FROM1, eqNbr - 4);
       showText("</p><p>");
       showVariable(&ptrOutput, 'm');
       showText(" = ");
-      if (!BigIntIsZero(&Quadratic))
+      if (!BigIntIsZero(&RatQuadratic.numerator))
       {
         showRationalNoParen(&RatQuadratic);
         showText(" + ");
